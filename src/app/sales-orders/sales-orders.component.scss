@@ -9,7 +9,7 @@
 // =============================================
 // CREATE / EDIT MODE - POS LAYOUT
 // =============================================
-.pos-layout { display: flex; gap: 0; height: calc(100vh - 60px); }
+.pos-layout { display: flex; gap: 0; height: calc(100vh - 60px); height: calc(100dvh - 60px); }
 .pos-left { flex: 1; display: flex; flex-direction: column; background: #f8f9fa; overflow: hidden; }
 .pos-right { width: 340px; background: white; border-left: 1px solid #e0e0e0; display: flex; flex-direction: column; overflow-y: auto; padding: 20px; }
 

@@ -1,6 +1,7 @@
 .app-layout {
   display: flex;
   height: 100vh;
+  height: 100dvh; /* phones: 100vh is taller than the visible area (browser toolbars) */
   overflow: hidden;
 }
 
