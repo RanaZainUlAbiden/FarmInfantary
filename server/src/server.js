@@ -33,6 +33,7 @@ import { registerAdminRoutes } from './admin/routes.js';
 import { createDeleteAuthorization } from './auth/delete-auth.js';
 import { registerOwnerData } from './routes/owner-data.js';
 import { registerBrokerRoutes } from './brokers/routes.js';
+import { registerCoreRoutes } from './core/routes.js';
 import {registerSidebarOrder} from './auth/sidebar-order.js';
 import { attestAuthRole } from '../../db/auth-role.mjs';
 import { productionApproved } from './release.js';
@@ -124,6 +125,7 @@ export async function buildServer({ env = process.env, logger = false, pool: sup
       deleteAuthorization=createDeleteAuthorization(pool,session,{clock:authOptions?.clock});deleteAuthorization.register(app);
       registerOwnerData(app,{session,runtime,schema:env.DATABASE_SCHEMA??'public'});
       registerBrokerRoutes(app,{session,runtime,deleteAuthorization});
+      registerCoreRoutes(app,{session,runtime,pool});
       registerAdminRoutes(app,{pool,session,onRevokeUser:async id=>{await sessionDb?.revokeUser(id);await authOptions?.onRevokeUser?.(id);}});
       app.decorateRequest('farmActor',null);
       app.addHook('preHandler',async(req,reply)=>{

@@ -1,4 +1,4 @@
-import { BUSINESS_TABLES,FARM_READ_COLUMNS,sqlIdentifier } from './tenant-tables.mjs';
+import { BUSINESS_TABLES,FARM_READ_COLUMNS,CORE_GRANTS,sqlIdentifier } from './tenant-tables.mjs';
 import { attestRoleBeforeCommit } from '../server/src/db/runtime-role.js';
 
 // Fresh role only: never silently rotate credentials or reuse a role carrying
@@ -37,6 +37,16 @@ export async function provisionRuntimeRole(pool, { role, password, schema = 'pub
         // pg_get_serial_sequence is server-controlled, but quote both identifier
         // parts through catalogs instead of interpolating its returned SQL text.
         const sequence = (await client.query('SELECT c.relname FROM pg_class c WHERE c.oid=$1::regclass', [seq.name])).rows[0].relname;
+        await client.query(`GRANT USAGE ON SEQUENCE ${quotedSchema}.${sqlIdentifier(sequence)} TO ${quotedRole}`);
+      }
+    }
+    for (const [name, rule] of Object.entries(CORE_GRANTS)) {
+      const table = `${quotedSchema}.${sqlIdentifier(name)}`;
+      await client.query(`GRANT SELECT,INSERT${rule.remove ? ',DELETE' : ''} ON ${table} TO ${quotedRole}`);
+      if (rule.update.length) await client.query(`GRANT UPDATE(${rule.update.map(sqlIdentifier).join(',')}) ON ${table} TO ${quotedRole}`);
+      if (rule.identity) {
+        const sequence = (await client.query('SELECT c.relname FROM pg_class c WHERE c.oid=pg_get_serial_sequence($1,$2)::regclass',
+          [table, rule.identity])).rows[0].relname;
         await client.query(`GRANT USAGE ON SEQUENCE ${quotedSchema}.${sqlIdentifier(sequence)} TO ${quotedRole}`);
       }
     }

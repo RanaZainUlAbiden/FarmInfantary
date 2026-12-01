@@ -66,12 +66,11 @@ const ROOT = path.join(__dirname, '..', '..')
 const DB_SRC = fs.readFileSync(path.join(REF, 'electron', 'database.js'), 'utf8')
 const SVC_SRC = fs.readFileSync(
   path.join(ROOT, 'src', 'app', 'shared', 'services', 'database.service.ts'), 'utf8')
-const CUST_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'app', 'account-ledger', 'customer-ledger', 'customer-ledger.component.ts'), 'utf8')
-const RV_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'app', 'receive-voucher', 'receive-voucher.component.ts'), 'utf8')
-const PV_SRC = fs.readFileSync(
-  path.join(ROOT, 'src', 'app', 'payment-voucher', 'payment-voucher.component.ts'), 'utf8')
+// Git may check these out with Windows line endings; the markers below span lines.
+const readScreen = (...parts) => fs.readFileSync(path.join(ROOT, 'src', 'app', ...parts), 'utf8').replace(/\r\n/g, '\n')
+const CUST_SRC = readScreen('account-ledger', 'customer-ledger', 'customer-ledger.component.ts')
+const RV_SRC = readScreen('receive-voucher', 'receive-voucher.component.ts')
+const PV_SRC = readScreen('payment-voucher', 'payment-voucher.component.ts')
 
 // ── Lifting real source ─────────────────────────────────────────────────────
 

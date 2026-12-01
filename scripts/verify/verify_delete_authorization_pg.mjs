@@ -7,7 +7,7 @@ import {migrate} from '../../db/migration-runner.mjs';
 import {hashPassword} from '../../server/src/auth/password.js';
 import {provisionRuntimeRole} from '../../db/runtime-role.mjs';
 import {buildServer} from '../../server/src/server.js';
-import {BUSINESS_TABLES} from '../../db/tenant-tables.mjs';
+import {BUSINESS_TABLES,CORE_TABLES} from '../../db/tenant-tables.mjs';
 import {registerOwnerData} from '../../server/src/routes/owner-data.js';
 if(!loadEnv())throw new Error('DATABASE_URL required');
 const {Pool}=createRequire(new URL('../../server/package.json',import.meta.url))('pg'),f=await createScratchDb('delete_auth');
@@ -33,7 +33,7 @@ try {
  a=await login('delete.owner');d=await login('delete.owner');b=await login('delete.other');staff=await login('delete.staff');admin=await login('delete.admin');
  await check('owner exports include only owned business rows, safe metadata and download headers',async()=>{
   const r=await req('GET','/api/account/export'),data=r.json();assert.equal(r.statusCode,200);assert.match(r.headers['content-disposition'],/attachment/);assert.equal(r.headers['cache-control'],'no-store');
-  assert.equal(data.format,'FarmInfantary-owner-export');assert.deepEqual(Object.keys(data.tables).sort(),[...BUSINESS_TABLES].sort());assert.deepEqual(data.tables.products.map(p=>p.farm_id),[1]);
+  assert.equal(data.format,'FarmInfantary-owner-export');assert.deepEqual(Object.keys(data.tables).sort(),[...BUSINESS_TABLES,...CORE_TABLES].sort());assert.deepEqual(data.tables.products.map(p=>p.farm_id),[1]);
   assert.ok(!r.body.includes('argon2id'));assert.ok(!('users' in data.tables));assert.equal((await req('GET','/api/account/export',undefined,staff)).statusCode,403);assert.equal((await req('GET','/api/account/export',undefined,admin)).statusCode,403);
   assert.equal(ok(await req('GET','/api/account/entitlement')).active,true);
  });

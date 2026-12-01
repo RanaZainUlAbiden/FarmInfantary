@@ -1,5 +1,37 @@
 # FarmInfantary
 
+## Read first: the 2.0 design (approved 2026-12-01)
+
+`docs/web-app-brief.md` is the product brief and `docs/V2_DECISIONS.md` records
+decisions, assumptions and the phase plan. **Where the rest of this file differs
+from them, they win.** The sections below describe the older conversion work and
+apply only to the old code while it still exists.
+
+For all new work:
+
+- Farms record work. Distribution records all the money. No per-farm cash, bank,
+  customer, supplier, bill or settlement.
+- The browser never sends SQL. New features are typed server actions that check
+  login, permission and input.
+- Money is whole paisa (`bigint`); cast `SUM` back with `::bigint`. Quantities
+  use exact decimals. Never floating point.
+- Cash and bank come only from `core_money_entries`; account balances only from
+  `core_account_entries`. Never store a second copy.
+- Documents are voided with a reason, never edited or deleted. Every save has a
+  `requestId`, writes history, and runs in one transaction under the business lock.
+- `core_` tables must never be added to `TENANT_TABLES`: that list is what the old
+  SQL endpoint can reach.
+- Foreign keys are allowed on `core_` tables (deferred), unlike the old tables.
+- The old rules "signatures are frozen", "money is double precision" and "don't
+  refactor during migration" do not apply to new work.
+- Test only against a disposable local database. Never the live service.
+
+Code for phases 1–4: `server/src/core/`, `src/app/company/` (screens), migrations
+`015`–`018`. Notes: `docs/V2_PHASE1.md` to `V2_PHASE4.md`. Local trial:
+`node scripts/v2-trial-server.mjs` with `npm start`.
+
+## The older conversion (old code only)
+
 Web conversion of **Talha Farm**, an Angular 19 + Electron poultry farm app that
 used SQLite via sql.js. Target: same Angular SPA, Node + Fastify API, shared
 PostgreSQL with row-level security.

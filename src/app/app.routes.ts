@@ -376,6 +376,20 @@ export const routes: Routes = [
       }
     ]
   },
+  // ── Version 2.0: money, stock and sales through typed server actions ──
+  {
+    path: 'company',
+    canActivate: [signedInGuard],
+    loadComponent: () => import('./company/company-shell.component').then(m => m.CompanyShellComponent),
+    children: [
+      { path: 'accounts', loadComponent: () => import('./company/accounts.component').then(m => m.AccountsComponent) },
+      { path: 'money', loadComponent: () => import('./company/money.component').then(m => m.MoneyComponent) },
+      { path: 'stock', loadComponent: () => import('./company/stock.component').then(m => m.StockComponent) },
+      { path: 'sales', loadComponent: () => import('./company/sales.component').then(m => m.SalesComponent) },
+      { path: 'other-money', loadComponent: () => import('./company/other-money.component').then(m => m.OtherMoneyComponent) },
+      { path: 'staff-access', loadComponent: () => import('./company/access.component').then(m => m.AccessComponent) },
+    ],
+  },
   // ── Fallback Routes (Outside App) ──────────────────────
   {path:'admin',canActivate:[adminGuard],loadComponent:()=>import('./admin/admin.component').then(m=>m.AdminComponent)},
   // Old address; the team screen now lives at /app/team.

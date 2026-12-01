@@ -1,4 +1,4 @@
-import {BUSINESS_TABLES,sqlIdentifier} from '../../../db/tenant-tables.mjs';
+import {BUSINESS_TABLES,CORE_TABLES,sqlIdentifier} from '../../../db/tenant-tables.mjs';
 import {sameOriginRequest} from '../auth/config.js';
 import {sameSessionContext} from '../auth/context.js';
 export function registerOwnerData(app,{session,runtime,schema='public',maxBytes=25*1024*1024}) {
@@ -22,7 +22,7 @@ export function registerOwnerData(app,{session,runtime,schema='public',maxBytes=
    c=await runtime.connect();await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
    await c.query("SELECT set_config('app.farm_id',$1,true),set_config('app.user_id',$2,true),set_config('statement_timeout','10000',true)",[String(actor.farmId),String(actor.userId)]);
    const tables={},deadline=Date.now()+60_000;let bytes=0;
-   for(const table of BUSINESS_TABLES) {
+   for(const table of [...BUSINESS_TABLES,...CORE_TABLES]) {
     if(Date.now()>deadline)throw new Error('Export deadline');
     // Refuse oversized rows inside PostgreSQL before the driver loads them into
     // Node memory. The existing serialized-size check also covers array overhead.

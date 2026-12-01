@@ -64,7 +64,7 @@ try {
     assert.equal(original.filter(c=>c.column_name==='farm_id' && BUSINESS_TABLES.includes(c.table_name)).length,28);
   });
   await check('migration backfills all 30 missing tenant ownership columns atomically',async()=>{
-    const result=await migrate(f.pool,f.migrations); assert.deepEqual(result.applied,['004_tenant_isolation.sql','005_staff_permissions.sql','006_admin_seats_audit.sql','007_delete_authorization.sql','008_broker_ledgers.sql','009_broker_history_protection.sql','010_broker_workflow_boundary.sql','011_broker_payment_destinations.sql','012_broker_destination_history.sql','013_sidebar_order.sql']); assert.equal(result.version,13);
+    const result=await migrate(f.pool,f.migrations); assert.deepEqual(result.applied,['004_tenant_isolation.sql','005_staff_permissions.sql','006_admin_seats_audit.sql','007_delete_authorization.sql','008_broker_ledgers.sql','009_broker_history_protection.sql','010_broker_workflow_boundary.sql','011_broker_payment_destinations.sql','012_broker_destination_history.sql','013_sidebar_order.sql','014_admin_delete_farm.sql','015_core_money_base.sql','016_core_stock.sql','017_core_sales.sql','018_core_other_money.sql']); assert.equal(result.version,18);
     const n=Number((await f.pool.query(`SELECT count(*) FROM information_schema.columns WHERE table_schema=$1
       AND table_name=ANY($2) AND column_name='farm_id' AND is_nullable='NO'`,[f.schema,TENANT_TABLES])).rows[0].count);
     assert.equal(n,60);
@@ -98,13 +98,15 @@ try {
       FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname=ANY($2)`,[f.schema,TENANT_TABLES])).rows;
     assert.equal(rows.length,60); assert.ok(rows.every(r=>r.relrowsecurity&&r.relforcerowsecurity));
     assert.equal(Number((await f.pool.query(`SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
-      JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND t.tgname='tenant_identity'`,[f.schema])).rows[0].count),59);
+      JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND t.tgname='tenant_identity' AND left(c.relname,5)<>'core_'`,[f.schema])).rows[0].count),59);
+    assert.equal(Number((await f.pool.query(`SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
+      JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND t.tgname='tenant_identity' AND left(c.relname,5)='core_'`,[f.schema])).rows[0].count),17);
   });
   await check('migration changes no existing column types and adds no foreign keys',async()=>{
     const now=(await f.pool.query(`SELECT table_name,column_name,data_type FROM information_schema.columns WHERE table_schema=$1 ORDER BY table_name,ordinal_position`,[f.schema])).rows;
     for(const old of original) assert.deepEqual(now.find(c=>c.table_name===old.table_name&&c.column_name===old.column_name),old);
-    assert.equal(Number((await f.pool.query(`SELECT count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace
-      WHERE n.nspname=$1 AND c.contype='f'`,[f.schema])).rows[0].count),0);
+    assert.equal(Number((await f.pool.query(`SELECT count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace JOIN pg_class owner_table ON owner_table.oid=c.conrelid
+      WHERE n.nspname=$1 AND c.contype='f' AND left(owner_table.relname,5)<>'core_'`,[f.schema])).rows[0].count),0);
     assert.deepEqual((await migrate(f.pool,f.migrations)).applied,[]);
   });
   const role='vp_tenant_'+randomBytes(7).toString('hex'), password=randomBytes(32).toString('base64url');

@@ -13,7 +13,7 @@ export interface SessionUser {
 }
 const businessTypes = ['broiler_distribution', 'layer_distribution', 'all', 'broiler', 'layer', 'distribution'];
 export function safeReturnUrl(value: unknown): string {
-  return typeof value === 'string' && /^(?:\/app(?:\/|\?|$)|\/team(?:\?|$))/.test(value) && !/[\\\u0000-\u001f]/.test(value) ? value : '/app';
+  return typeof value === 'string' && /^(?:\/(?:app|company)(?:\/|\?|$)|\/team(?:\?|$))/.test(value) && !/[\\\u0000-\u001f]/.test(value) ? value : '/app';
 }
 
 /** Only server cookie responses establish identity. Storage is UI cache only. */
@@ -113,7 +113,7 @@ export class AuthService {
   invalidate(message = 'Your session ended. Sign in again.', expectedEpoch = this.epoch) {
     if (expectedEpoch !== this.epoch) return;
     const returnUrl = safeReturnUrl(this.router.url); this.clearIdentity(message);
-    if (/^\/(app|access|admin|team)(?:\/|\?|$)/.test(this.router.url)) {
+    if (/^\/(app|access|admin|team|company)(?:\/|\?|$)/.test(this.router.url)) {
       void this.router.navigate(['/login'], { replaceUrl: true, queryParams: { returnUrl } });
     }
   }
@@ -125,5 +125,10 @@ export class AuthService {
   getCurrentFarm(): any { return this.user?.farm ? { ...this.user.farm } : null; }
   isLoggedIn(): boolean { return this.user !== null; }
   canUseBusinessApp(): boolean { return this.user?.role === 'farm_admin' && this.user.farm !== null; }
-  landingUrl(returnUrl: unknown = '/app'): string { return this.user?.role==='super_admin'?'/admin':this.canUseBusinessApp() ? safeReturnUrl(returnUrl) : '/access'; }
+  landingUrl(returnUrl: unknown = '/app'): string {
+    if (this.user?.role === 'super_admin') return '/admin';
+    if (this.canUseBusinessApp()) return safeReturnUrl(returnUrl);
+    // Staff use only the 2.0 screens, where each action checks their permission.
+    return this.user?.role === 'staff' ? '/company' : '/access';
+  }
 }

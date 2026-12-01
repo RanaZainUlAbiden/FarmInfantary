@@ -15,8 +15,31 @@ export const TENANT_TABLES = Object.freeze([
   'suppliers','vaccinations',
 ]);
 export const BUSINESS_TABLES = Object.freeze(TENANT_TABLES.filter(name => name !== 'farms'));
-export const EXCLUDED_TABLES = Object.freeze(['activation','users','auth_sessions','auth_login_limits','permission_catalogue','user_permissions','audit_events','farm_security','auth_delete_grants']);
+export const EXCLUDED_TABLES = Object.freeze(['core_permissions','activation','users','auth_sessions','auth_login_limits','permission_catalogue','user_permissions','audit_events','farm_security','auth_delete_grants']);
 export const FARM_READ_COLUMNS = Object.freeze(['farm_id','farm_name','business_type','created_at','status']);
+// 2.0 tables. NEVER add them to TENANT_TABLES: that list is what the old raw SQL
+// endpoint can reach. The runtime login gets SELECT and INSERT, UPDATE on the
+// listed columns only, and DELETE only on derived rows.
+export const CORE_GRANTS = Object.freeze({
+  core_bank_accounts: { identity: 'bank_account_id', update: ['name','bank_name','account_number','is_active','version'], remove: false },
+  core_accounts: { identity: 'account_id', update: ['name','phone','notes','is_active','version','linked_account_id'], remove: false },
+  core_documents: { identity: 'doc_id', update: ['voided_at','voided_by','void_reason'], remove: false },
+  core_money_entries: { identity: 'entry_id', update: [], remove: false },
+  core_account_entries: { identity: 'entry_id', update: [], remove: false },
+  core_allocations: { identity: null, update: [], remove: true },
+  core_history: { identity: 'history_id', update: [], remove: false },
+  core_products: { identity: 'product_id', update: ['name','category','is_active','version'], remove: false },
+  core_product_units: { identity: 'unit_row_id', update: ['name','size_milli','sale_price_paisa','is_stock_unit','is_active'], remove: false },
+  core_stock_lines: { identity: 'line_id', update: [], remove: false },
+  core_lots: { identity: 'lot_id', update: [], remove: false },
+  core_stock_moves: { identity: 'move_id', update: [], remove: false },
+  core_egg_moves: { identity: 'egg_move_id', update: [], remove: false },
+  core_sale_lines: { identity: 'sale_line_id', update: [], remove: false },
+  core_categories: { identity: 'category_id', update: ['name','is_active','version'], remove: false },
+  core_assets: { identity: 'asset_id', update: ['name','notes','version'], remove: false },
+  core_debt_notes: { identity: 'note_id', update: ['person','phone','note_date','amount_paisa','status','notes','is_archived','version'], remove: false },
+});
+export const CORE_TABLES = Object.freeze(Object.keys(CORE_GRANTS));
 export const sqlIdentifier = value => {
   if (typeof value !== 'string' || !/^[a-z][a-z0-9_]{0,62}$/.test(value)) throw new Error('Invalid database identifier.');
   return '"' + value + '"';

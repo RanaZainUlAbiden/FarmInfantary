@@ -87,7 +87,7 @@ try {
     !byType['numeric'], `found ${byType['numeric'] ?? 0} numeric column(s)`)
   check('no foreign key constraints (D6)',
     (await client.query(`SELECT count(*)::int AS n FROM information_schema.table_constraints
-                          WHERE table_schema='public' AND constraint_type='FOREIGN KEY'`)).rows[0].n === 0)
+                          WHERE table_schema='public' AND constraint_type='FOREIGN KEY' AND left(table_name,5)<>'core_'`)).rows[0].n === 0)
 
   // ── B. round-trip ────────────────────────────────────────
   console.log('\n=== B. round-trip through the real money paths ===')

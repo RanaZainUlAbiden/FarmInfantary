@@ -1,6 +1,6 @@
 // Private API metadata login, distinct from both migration and business roles.
 import {TENANT_TABLES,sqlIdentifier as qi} from './tenant-tables.mjs';
-const full=['users','auth_sessions','auth_login_limits','user_permissions','farm_security','auth_delete_grants'];
+const full=['users','auth_sessions','auth_login_limits','user_permissions','farm_security','auth_delete_grants','core_permissions'];
 const reads=['farm_id','farm_name','business_type','status','staff_seat_limit','can_admin_add_staff','admin_version'];
 const inserts=['farm_id','farm_name','business_type','password_hash'];
 const updates=['farm_name','business_type','status','staff_seat_limit','can_admin_add_staff'];

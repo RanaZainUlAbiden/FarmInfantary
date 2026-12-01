@@ -21,6 +21,12 @@ function fixture() {
 }
 async function signedIn(f,u=user()) {const promise=f.auth.initialize(true);f.flush(f.requests.at(-1),{success:true,user:u});await promise;return f;}
 
+await check('staff land on the 2.0 screens, which are allowed return addresses; owners and admins are unchanged',async()=>{
+ const f=fixture();assert.equal(f.module.safeReturnUrl('/company/sales'),'/company/sales');assert.equal(f.module.safeReturnUrl('/companyevil'),'/app');
+ await signedIn(f,user(1,1,'staff'));assert.equal(f.auth.landingUrl(),'/company');assert.equal(f.auth.canUseBusinessApp(),false);
+ await signedIn(f);assert.equal(f.auth.landingUrl('/company/money'),'/company/money');assert.equal(f.auth.landingUrl(),'/app');
+ await signedIn(f,user(1,1,'super_admin'));assert.equal(f.auth.landingUrl('/company'),'/admin');
+});
 await check('server restoration is deduplicated and no local identity can authenticate',async()=>{
  const f=fixture();f.localStorage.setItem('currentFarm','{broken');f.sessionStorage.setItem('fi_ui_owner','1:1:farm_admin');
  assert.equal(f.auth.isLoggedIn(),false);const a=f.auth.initialize(),b=f.auth.initialize();assert.equal(f.requests.length,1);
@@ -100,7 +106,7 @@ function interceptorFor(f) {
  class Response {constructor(body){this.body=body;}}
  class Failure extends Error {constructor(value){super('HTTP failure');Object.assign(this,value);}}
  const intercept=loadBrowserSource('src/app/shared/auth/session.interceptor.ts',{
-  '@angular/core':{inject:()=>f.auth},'@angular/common/http':{HttpResponse:Response,HttpErrorResponse:Failure},'../services/auth.service':f.module,
+  '@angular/core':{inject:()=>f.auth},'@angular/common/http':{HttpResponse:Response,HttpErrorResponse:Failure},'../services/auth.service':f.module,'../utils/business-modules':loadBrowserSource('src/app/shared/utils/business-modules.ts',{}),
  }).sessionInterceptor;
  const request=url=>({url,headers:{},clone(value){return {...this,...value,headers:{...this.headers,...value.setHeaders},clone:this.clone};}});
  return {intercept,Response,Failure,request};
@@ -124,14 +130,14 @@ await check('401 invalidates the current identity while ordinary 403 does not er
 await check('protected route guards wait for server restore and block staff/platform business entry',async()=>{
  const f=fixture();class RouterToken{}
  const guards=loadBrowserSource('src/app/shared/guards/session.guard.ts',{'@angular/core':{inject:token=>token===RouterToken?f.router:f.auth},
-  '@angular/router':{Router:RouterToken},'../services/auth.service':f.module});
+  '@angular/router':{Router:RouterToken},'../services/auth.service':f.module,'../utils/business-modules':loadBrowserSource('src/app/shared/utils/business-modules.ts',{})});
  const pending=guards.sessionGuard({}, {url:'/app/inventory'});assert.equal(f.auth.isLoggedIn(),false);f.fail(f.requests[0],401);
  assert.equal((await pending).path[0],'/login');
  for(const role of ['staff','super_admin']){await signedIn(f,user(1,1,role));assert.equal((await guards.sessionGuard({}, {url:'/app/inventory'})).path[0],'/access');}
  await signedIn(f);assert.equal(await guards.sessionGuard({}, {url:'/app/inventory'}),true);
 });
 await check('admin and team guards restore identity and isolate platform/farm roles',async()=>{
- const f=fixture();class RouterToken{};const guards=loadBrowserSource('src/app/shared/guards/session.guard.ts',{'@angular/core':{inject:token=>token===RouterToken?f.router:f.auth},'@angular/router':{Router:RouterToken},'../services/auth.service':f.module});
+ const f=fixture();class RouterToken{};const guards=loadBrowserSource('src/app/shared/guards/session.guard.ts',{'@angular/core':{inject:token=>token===RouterToken?f.router:f.auth},'@angular/router':{Router:RouterToken},'../services/auth.service':f.module,'../utils/business-modules':loadBrowserSource('src/app/shared/utils/business-modules.ts',{})});
  await signedIn(f,user(1,1,'super_admin'));assert.equal(await guards.adminGuard({},{}),true);assert.equal(f.auth.landingUrl(),'/admin');assert.equal((await guards.teamGuard({},{})).path[0],'/access');
  await signedIn(f);assert.equal(await guards.teamGuard({},{}),true);assert.equal((await guards.adminGuard({},{})).path[0],'/access');assert.equal(f.auth.landingUrl('/team'),'/team');
  await signedIn(f,user(1,1,'staff'));assert.equal((await guards.adminGuard({},{})).path[0],'/access');assert.equal((await guards.teamGuard({},{})).path[0],'/access');

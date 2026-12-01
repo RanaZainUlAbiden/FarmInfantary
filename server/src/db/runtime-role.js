@@ -1,6 +1,7 @@
 // [Codex] Deployment preflight, independent of SQL authorization. A configured
 // login must prove it cannot own tables, bypass RLS, SET ROLE or touch auth data.
 import { TENANT_TABLES, BUSINESS_TABLES, EXCLUDED_TABLES, FARM_READ_COLUMNS,
+  CORE_TABLES, CORE_GRANTS,
   sqlIdentifier } from '../../../db/tenant-tables.mjs';
 
 async function inspectRuntimeRole(client, { schema = 'public', roleName = null, directLogin = true } = {}) {
@@ -27,7 +28,7 @@ async function inspectRuntimeRole(client, { schema = 'public', roleName = null, 
       FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
       LEFT JOIN pg_attribute a ON a.attrelid=c.oid AND a.attname='farm_id' AND NOT a.attisdropped
       WHERE n.nspname=$1 AND c.relkind IN ('r','p')`, [schema, String(role.oid)])).rows;
-    for (const name of TENANT_TABLES) {
+    for (const name of [...TENANT_TABLES, ...CORE_TABLES]) {
       const table = tables.find(t => t.relname === name);
       if (!table || table.owns || !table.relrowsecurity || !table.relforcerowsecurity ||
         !table.attnotnull || !table.indexed || (name !== 'farms' && !table.stamped)) {
@@ -56,6 +57,18 @@ async function inspectRuntimeRole(client, { schema = 'public', roleName = null, 
         has_any_column_privilege($2,$1,'SELECT,INSERT,UPDATE,REFERENCES') AS cols`, [qualified,role.rolname])).rows[0];
       if (BUSINESS_TABLES.includes(table.relname)) {
         if (!access.rd || !access.ins || !access.upd || !access.del || access.extra) throw new Error('Unexpected business grants.');
+      } else if (CORE_TABLES.includes(table.relname)) {
+        const rule = CORE_GRANTS[table.relname];
+        if (!access.rd || !access.ins || access.upd || access.del !== rule.remove || access.extra) {
+          throw new Error('Unexpected money record grants: ' + table.relname);
+        }
+        const cols = (await client.query(`SELECT a.attname,
+          has_column_privilege($2,$1,a.attname,'UPDATE') AS upd,
+          has_column_privilege($2,$1,a.attname,'REFERENCES') AS refs
+          FROM pg_attribute a WHERE a.attrelid=$1::regclass AND a.attnum>0 AND NOT a.attisdropped`, [qualified,role.rolname])).rows;
+        if (cols.some(c => c.refs || c.upd !== rule.update.includes(c.attname))) {
+          throw new Error('Unexpected money record column grants: ' + table.relname);
+        }
       } else if (table.relname === 'farms') {
         if (access.rd || access.ins || access.upd || access.del || access.extra) throw new Error('Farm metadata requires column-only read access.');
         const cols = (await client.query(`SELECT a.attname,

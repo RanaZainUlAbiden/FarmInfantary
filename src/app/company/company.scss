@@ -1,0 +1,74 @@
+/* The 2.0 screens. Everything is scoped under .co so the old screens are untouched. */
+.co { height: 100vh; height: 100dvh; overflow-y: auto; background: var(--fi-background); }
+.co-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; background: var(--fi-primary); color: #fff; }
+.co-top small { display: block; opacity: .75; font-size: 11px; }
+.co-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.co .co-quiet { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.5); border-radius: 6px; padding: 6px 10px; font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; }
+.co-tabs, .co-sub { display: flex; gap: 4px; overflow-x: auto; background: var(--fi-surface); border-bottom: 1px solid var(--fi-border); padding: 0 12px; }
+.co-tabs a, .co-sub button { flex: 0 0 auto; padding: 11px 14px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--fi-muted); font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
+.co-tabs a.on, .co-sub button.on { color: var(--fi-primary); border-bottom-color: var(--fi-primary); font-weight: 600; }
+.co-sub { background: transparent; padding: 0; margin-bottom: 14px; }
+.co-main { max-width: 1100px; margin: 0 auto; padding: 16px 16px 48px; }
+.co-card { background: var(--fi-surface); border: 1px solid var(--fi-border); border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+.co-card h2 { font-size: 16px; margin-bottom: 12px; }
+.co-card h3 { font-size: 14px; margin: 14px 0 8px; }
+.co-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; align-items: end; }
+.co label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--fi-muted); }
+.co label.co-check { flex-direction: row; align-items: center; gap: 8px; min-height: 38px; }
+.co input, .co select { min-height: 38px; padding: 7px 9px; border: 1px solid var(--fi-border); border-radius: 6px; font: inherit; font-size: 14px; color: var(--fi-text); background: #fff; min-width: 0; }
+.co input[type=checkbox] { min-height: 0; width: 17px; height: 17px; }
+.co input:focus-visible, .co select:focus-visible, .co button:focus-visible, .co a:focus-visible { outline: 2px solid var(--fi-primary); outline-offset: 2px; }
+.co .co-main button { min-height: 36px; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--fi-primary); background: var(--fi-surface); color: var(--fi-primary); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.co .co-main button.co-primary { background: var(--fi-primary); color: #fff; }
+.co .co-main button.co-danger { color: var(--fi-danger); border-color: var(--fi-danger); }
+.co .co-main button:disabled { opacity: .55; cursor: not-allowed; }
+.co .co-main .co-sub button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--fi-muted); }
+.co .co-main .co-sub button.on { color: var(--fi-primary); border-bottom-color: var(--fi-primary); }
+.co-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+.co-line { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; align-items: end; padding: 10px 0; border-bottom: 1px dashed var(--fi-border); }
+.co-line .co-wide { grid-column: span 2; }
+.co-scroll { overflow-x: auto; }
+.co table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.co th, .co td { text-align: left; padding: 8px; border-bottom: 1px solid var(--fi-border); vertical-align: top; }
+.co th { font-size: 12px; color: var(--fi-muted); }
+.co td.num, .co th.num { text-align: right; white-space: nowrap; }
+.co tr.void td { color: var(--fi-muted); text-decoration: line-through; }
+.co-figures { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.co-figure { background: var(--fi-surface); border: 1px solid var(--fi-border); border-radius: 10px; padding: 12px 14px; }
+.co-figure span { display: block; font-size: 12px; color: var(--fi-muted); }
+.co-figure strong { font-size: 19px; }
+.co-error, .co-ok { border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 14px; }
+.co-error { background: #fdecea; color: var(--fi-danger); }
+.co-ok { background: var(--fi-soft); color: var(--fi-primary); }
+.co-total { font-size: 15px; font-weight: 700; }
+.co-note { font-size: 12px; color: var(--fi-muted); line-height: 1.5; }
+.co-void { border-color: var(--fi-danger); }
+@media (max-width: 640px) {
+  .co-main { padding: 12px 10px 48px; }
+  .co-line .co-wide { grid-column: span 1; }
+  .co-grid { grid-template-columns: 1fr; }
+  .co-line { grid-template-columns: 1fr 1fr; }
+  .co-sub { flex-wrap: wrap; }
+  .co table.co-cards, .co table.co-cards tbody, .co table.co-cards tr, .co table.co-cards td { display: block; width: 100%; }
+  .co table.co-cards tr:first-child { display: none; }
+  .co table.co-cards tr { border: 1px solid var(--fi-border); border-radius: 8px; margin-bottom: 8px; padding: 4px 0; }
+  .co table.co-cards td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 4px 10px; text-align: right; white-space: normal; overflow-wrap: anywhere; }
+  .co table.co-cards td::before { content: attr(data-label); color: var(--fi-muted); font-size: 12px; text-align: left; }
+  .co table.co-cards td:empty { display: none; }
+}
+
+/* Printing: only the prepared page is printed. */
+.co-print-root { display: none; }
+@media print {
+  body.co-printing > *:not(.co-print-root) { display: none !important; }
+  body.co-printing { background: #fff; }
+  body.co-printing .co-print-root { display: block; font-size: 12pt; color: #000; padding: 8mm; }
+  .co-print-root h1 { font-size: 18pt; }
+  .co-print-root h2 { font-size: 13pt; font-weight: 400; margin: 2mm 0 5mm; }
+  .co-print-root table { border-collapse: collapse; margin-bottom: 5mm; }
+  .co-print-root th, .co-print-root td { text-align: left; padding: 1.5mm 3mm; }
+  .co-print-lines { width: 100%; }
+  .co-print-lines th, .co-print-lines td { border: 1px solid #000; }
+  .co-print-totals { margin-left: auto; font-weight: 700; }
+  .co-print-sign { margin-top: 18mm; }
+}
