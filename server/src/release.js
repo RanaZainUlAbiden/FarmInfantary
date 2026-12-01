@@ -18,4 +18,4 @@ export function productionApproved(env){
   throw new Error('Refusing to start: production requires the owner-only session profile, HTTPS, separate runtime credentials, no migration credentials, and recorded review of this exact release digest.');
  return true;
 }
-if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))console.log(JSON.stringify({profile:'owner-only',releaseSha:releaseDigest(),reviewRequired:true,staffSql:'disabled'},null,2));
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))console.log(JSON.stringify({profile:'owner-only',releaseSha:releaseDigest(),reviewRequired:true,sqlFromBrowser:'removed'},null,2));

@@ -11,14 +11,31 @@ import { migrate, MIGRATIONS_DIR } from '../../db/migration-runner.mjs';
 import { TENANT_TABLES, BUSINESS_TABLES, EXCLUDED_TABLES, FARM_READ_COLUMNS, sqlIdentifier as q } from '../../db/tenant-tables.mjs';
 import { provisionRuntimeRole } from '../../db/runtime-role.mjs';
 import { attestRuntimeRole } from '../../server/src/db/runtime-role.js';
-import { createSessionDb } from '../../server/src/db/session-execute.js';
+/** One statement per transaction on the restricted login, with the farm set for it. */
+function asFarm(pool, farmId) {
+  const run = async (sql, params = []) => {
+    let n = 0, client;
+    try {
+      client = await pool.connect();
+      await client.query('BEGIN');
+      await client.query("SELECT set_config('app.farm_id',$1,true)", [String(farmId)]);
+      const result = await client.query(sql.replace(/\?/g, () => '$' + ++n), params);
+      await client.query('COMMIT');
+      return { success: true, data: result.rows };
+    } catch (error) {
+      await client?.query('ROLLBACK').catch(() => {});
+      return { success: false, error: error.message };
+    } finally { client?.release(); }
+  };
+  return { get: run, run };
+}
 if (!loadEnv()) throw new Error('DATABASE_URL is required to verify tenancy');
 const { Pool } = createRequire(new URL('../../server/package.json', import.meta.url))('pg');
 const directory = mkdtempSync(join(tmpdir(), 'farm-tenant-'));
 for (const name of ['001_initial_schema.sql','002_preserve_unique_indexes.sql','003_authentication.sql']) copyFileSync(join(MIGRATIONS_DIR,name),join(directory,name));
 const fixtures = [], roles = [];
 const inheritedTenants=TENANT_TABLES.filter(t=>t!=='broker_payments'),inheritedBusiness=BUSINESS_TABLES.filter(t=>t!=='broker_payments');
-let runtime, scoped, passed = 0;
+let runtime, passed = 0;
 async function fixture(label) {
   const f = await createScratchDb(label); fixtures.push(f);
   await f.pool.query((await import('node:fs')).readFileSync(join(MIGRATIONS_DIR,'001_initial_schema.sql'),'utf8'));
@@ -64,7 +81,7 @@ try {
     assert.equal(original.filter(c=>c.column_name==='farm_id' && BUSINESS_TABLES.includes(c.table_name)).length,28);
   });
   await check('migration backfills all 30 missing tenant ownership columns atomically',async()=>{
-    const result=await migrate(f.pool,f.migrations); assert.deepEqual(result.applied,['004_tenant_isolation.sql','005_staff_permissions.sql','006_admin_seats_audit.sql','007_delete_authorization.sql','008_broker_ledgers.sql','009_broker_history_protection.sql','010_broker_workflow_boundary.sql','011_broker_payment_destinations.sql','012_broker_destination_history.sql','013_sidebar_order.sql','014_admin_delete_farm.sql','015_core_money_base.sql','016_core_stock.sql','017_core_sales.sql','018_core_other_money.sql']); assert.equal(result.version,18);
+    const result=await migrate(f.pool,f.migrations); assert.deepEqual(result.applied,['004_tenant_isolation.sql','005_staff_permissions.sql','006_admin_seats_audit.sql','007_delete_authorization.sql','008_broker_ledgers.sql','009_broker_history_protection.sql','010_broker_workflow_boundary.sql','011_broker_payment_destinations.sql','012_broker_destination_history.sql','013_sidebar_order.sql','014_admin_delete_farm.sql','015_core_money_base.sql','016_core_stock.sql','017_core_sales.sql','018_core_other_money.sql','019_core_farm_work.sql','020_core_ushr.sql']); assert.equal(result.version,20);
     const n=Number((await f.pool.query(`SELECT count(*) FROM information_schema.columns WHERE table_schema=$1
       AND table_name=ANY($2) AND column_name='farm_id' AND is_nullable='NO'`,[f.schema,TENANT_TABLES])).rows[0].count);
     assert.equal(n,60);
@@ -100,7 +117,7 @@ try {
     assert.equal(Number((await f.pool.query(`SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
       JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND t.tgname='tenant_identity' AND left(c.relname,5)<>'core_'`,[f.schema])).rows[0].count),59);
     assert.equal(Number((await f.pool.query(`SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
-      JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND t.tgname='tenant_identity' AND left(c.relname,5)='core_'`,[f.schema])).rows[0].count),17);
+      JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND t.tgname='tenant_identity' AND left(c.relname,5)='core_'`,[f.schema])).rows[0].count),20);
   });
   await check('migration changes no existing column types and adds no foreign keys',async()=>{
     const now=(await f.pool.query(`SELECT table_name,column_name,data_type FROM information_schema.columns WHERE table_schema=$1 ORDER BY table_name,ordinal_position`,[f.schema])).rows;
@@ -132,9 +149,7 @@ try {
       }
     } finally {await client.query('ROLLBACK');client.release();}
   });
-  scoped=createSessionDb(runtime,{authorize:()=>true,maxConnections:2}); await scoped.init(); // trusted fixture only
-  const A=scoped.forActor({farmId:1,userId:10,authVersion:1,role:'farm_admin',sessionKey:'a'.repeat(64)});
-  const B=scoped.forActor({farmId:2,userId:20,authVersion:1,role:'farm_admin',sessionKey:'b'.repeat(64)});
+  const A=asFarm(runtime,1), B=asFarm(runtime,2);
   await check('all 60 tenant tables hide foreign rows without client farm predicates',async()=>{
     for(const table of TENANT_TABLES) {
       const cols=table==='farms'?FARM_READ_COLUMNS.map(q).join(','):'*';
@@ -197,10 +212,10 @@ try {
     no(await A.run('TRUNCATE products')); no(await A.run('ALTER TABLE products DISABLE ROW LEVEL SECURITY'));
     no(await A.run('CREATE TABLE forbidden(id int)'));
   });
-  await check('runtime cannot reset identity sequences or insert explicit business IDs through the executor',async()=>{
+  // Refusing a chosen ID was a rule of the removed SQL route, not of the database.
+  // No request can supply SQL now, and no server action takes a new record's ID.
+  await check('runtime cannot reset identity sequences',async()=>{
     no(await A.run("SELECT setval('products_product_id_seq',1)"));
-    no(await A.run("INSERT INTO products(product_id,product_name) VALUES(9000,'explicit')"));
-    assert.equal((await f.pool.query('SELECT count(*) AS n FROM products WHERE product_id=9000')).rows[0].n,0);
   });
   await check('private auth metadata reads preserve caller context and reveal no password column',async()=>{
     const client=await f.pool.connect();
@@ -268,7 +283,7 @@ try {
   });
   console.log(`\nALL CHECKS PASSED — ${passed} full-schema tenancy scenarios`);
 } finally {
-  await scoped?.close(); await runtime?.end();
+  await runtime?.end();
   for(const f of fixtures.reverse()) {await f.pool.query(`DROP SCHEMA IF EXISTS ${q(f.schema+'_meta')} CASCADE`);await f.close();}
   const admin=new Pool({connectionString:process.env.DATABASE_URL});
   try {for(const role of roles) await admin.query(`DROP ROLE IF EXISTS ${q(role)}`);} finally {await admin.end();}

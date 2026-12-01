@@ -24,6 +24,8 @@ without answers to the open questions, using best judgment. **Nothing below mark
 | 10 | Brokers and customers | Separate lists, linkable (2026-12-01: user said to use this suggestion) | Low |
 | 13 | Cash below zero | Blocked (needed by the phase 1 money book) | Low |
 
+Phase 6 report and ushr choices are in [`V2_PHASE6.md`](V2_PHASE6.md). Phase 5 notes, including what was removed, are in [`V2_PHASE5.md`](V2_PHASE5.md).
+
 Phase 4 choices are in [`V2_PHASE4.md`](V2_PHASE4.md). Phase 2 stock choices are listed in [`V2_PHASE2.md`](V2_PHASE2.md).
 
 ## Technical decisions
@@ -41,14 +43,14 @@ Phase 4 choices are in [`V2_PHASE4.md`](V2_PHASE4.md). Phase 2 stock choices are
 | Concurrency | Every money write takes one transaction-level lock per business | Two people cannot spend the same balance. Writes for one business queue briefly |
 | Duplicates | Every document carries a `requestId`; a retry returns the first result | Double clicks do not save twice |
 | Bank below zero | Checked against the current total, inside the saving transaction | Brief, money rule 5. Past dates are not checked |
-| New tables | Prefixed `core_`, never reachable through the old SQL endpoint | The old endpoint stays until phase 5 |
+| New tables | Prefixed `core_`, never reachable through the old SQL endpoint | The old endpoint was removed in phase 5 |
 | Foreign keys | Used on `core_` tables, deferred to commit | New data has no legacy orphans; deferral keeps the admin's farm delete working |
 | Live data | Railway and `farminfantary_dev` are left untouched. Development uses `farminfantary_v2_test` | Brief, sections 7 and 10 |
 
 ## Plan
 
-The old screens keep working while the new server actions are built beside them.
-**Do not release 2.0 while the browser can still send SQL.**
+Phases 1 to 4 were built beside the old screens. Phase 5 removed the old screens
+and the SQL route.
 
 | Phase | Work |
 |---|---|
@@ -65,7 +67,9 @@ Ask before starting each next phase.
 ## Still open
 
 - Whether the live Railway database holds real client records.
-- Questions 12 and 14–16 in the brief, and how eggs are costed (part of 11).
+- Questions 12, 14 and 16 in the brief, and how eggs are costed (part of 11).
+- Question 15 (ushr) is built on an assumption. Which profit figure it uses is not agreed.
+- Company-wide profit on money received: how to share farm costs between part-paid farm sales.
 - Writing off damaged or expired stock, and correcting a stock count.
 - The rounding rule.
 - Minimum password length: one character is allowed today by an earlier request.

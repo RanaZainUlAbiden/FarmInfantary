@@ -113,10 +113,10 @@ try {
   assert.equal(r.statusCode,503);assert.ok(!r.body.includes('PRIVATE'));assert.equal((await farms()).length,count);
   assert.equal((await q("SELECT count(*)::int AS n FROM users WHERE username='audit.rollback'")).rows[0].n,0);await q('DROP TRIGGER fail_audit_fixture ON audit_events');
  });
- await check('platform owner cannot be suspended or reset through tenant user routes and cannot enter SQL',async()=>{
+ await check('platform owner cannot be suspended or reset through tenant user routes and cannot enter business records',async()=>{
   const id=(await q("SELECT user_id FROM users WHERE role='super_admin'")).rows[0].user_id;
   assert.equal((await req('PUT',`/api/admin/users/${id}/status`,{expectedVersion:1,status:'suspended'})).statusCode,404);
-  assert.equal((await req('POST','/api/db/get',{sql:'SELECT * FROM users'})).statusCode,403);
+  assert.equal((await req('GET','/api/company/accounts')).statusCode,403);
   assert.equal((await req('GET','/api/admin/farms?limit=100000')).json().farms.length,1);
  });
  await check('platform provisioning offers exactly three combined module choices and owners retain the saved choice on sign-in',async()=>{

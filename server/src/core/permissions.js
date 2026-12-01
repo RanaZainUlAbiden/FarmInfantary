@@ -39,6 +39,12 @@ export const PERMISSIONS = Object.freeze([
   'assets.manage',
   'personal.manage', // the owner's personal expenses and ushr payments
   'notes.manage',    // the private Debt Payment notebook
+  // Farm work. None of these can create or show money.
+  'farm.view',
+  'farm.record',     // daily health, medicine and vaccine use
+  'farm.manage',     // farms, flocks and batches
+  // Profit reports show sales, costs, wages and expenses together.
+  'reports.view',
 ]);
 
 export async function loadPermissions(pool, actor) {

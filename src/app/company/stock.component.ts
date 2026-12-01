@@ -10,7 +10,7 @@ const VIEWS = [
   { key: 'purchase', label: 'Purchase', needs: ['stock.purchase', 'stock.opening'] },
   { key: 'issue', label: 'Issue to Farm', needs: ['stock.issue'] },
   { key: 'returns', label: 'Returns', needs: ['stock.view'] },
-  { key: 'eggs', label: 'Egg Stock', needs: ['eggs.collect', 'stock.view'] },
+  { key: 'eggs', label: 'Egg Stock', needs: ['stock.view', 'stock.opening'] },
   { key: 'products', label: 'Products', needs: ['stock.manage'] },
   { key: 'entries', label: 'Entries', needs: ['stock.view'] },
 ];
@@ -149,13 +149,10 @@ const CATEGORIES = ['feed', 'medicine', 'vaccine', 'chicks', 'other'];
       }
 
       @case ('eggs') {
-        @if (can('eggs.collect') || can('stock.opening')) {
+        @if (can('stock.opening')) {
           <section class="co-card">
-            <h2>Egg Collection</h2>
+            <h2>Opening eggs</h2>
             <div class="co-grid">
-              <label>Type of entry<select [(ngModel)]="form.kind" name="eggKind">
-                @if (can('eggs.collect')) { <option value="egg_collection">Egg collection</option> }
-                @if (can('stock.opening')) { <option value="opening_eggs">Opening eggs</option> }</select></label>
               <label>Date<input type="date" [(ngModel)]="form.date" name="eggDate" [max]="today"></label>
               <label>Farm<select [(ngModel)]="form.unitId" name="eggFarm" (ngModelChange)="form.batchId = null"><option [ngValue]="null">Select farm</option>
                 @for (u of lookups.farms; track u.unitId) { <option [ngValue]="u.unitId">{{ u.name }}</option> }</select></label>
@@ -392,7 +389,7 @@ export class StockComponent extends CompanyScreen implements OnInit {
   }
 
   resetEggs(keep: any = {}) {
-    this.form = { kind: keep.kind ?? (this.can('eggs.collect') ? 'egg_collection' : 'opening_eggs'), date: keep.date ?? this.today,
+    this.form = { kind: 'opening_eggs', date: keep.date ?? this.today,
       unitId: keep.unitId ?? null, batchId: keep.batchId ?? null, perCarton: keep.perCarton ?? 360, requestId: this.newId(),
       grades: EGG_GRADES.map(g => ({ ...g, cartons: null, trays: null, loose: null })) };
   }

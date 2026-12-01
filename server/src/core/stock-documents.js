@@ -18,7 +18,7 @@ export const STOCK_KINDS = Object.freeze({
   purchase_return: { needs: ['stock.purchase'], accepts: ['sourceDocId'], line: ['sourceLineId', 'unit', 'quantity'] },
   farm_issue: { needs: ['stock.issue'], accepts: ['tags'], line: ['productId', 'unit', 'quantity', 'lotId'] },
   farm_return: { needs: ['stock.issue'], accepts: ['sourceDocId'], line: ['sourceLineId', 'unit', 'quantity'] },
-  egg_collection: { needs: ['eggs.collect'], accepts: ['tags', 'eggsPerCarton'], line: ['grade', 'cartons', 'trays', 'loose'] },
+  egg_collection: { needs: ['eggs.collect'], accepts: ['tags', 'eggsPerCarton', 'another'], line: ['grade', 'cartons', 'trays', 'loose'] },
   opening_eggs: { needs: ['stock.opening'], accepts: ['tags', 'eggsPerCarton'], line: ['grade', 'cartons', 'trays', 'loose'] },
 });
 
@@ -114,6 +114,8 @@ export function parseStockDocument(body, now = new Date()) {
       const eggsPerCarton = body.eggsPerCarton ?? 360;
       if (!Number.isSafeInteger(eggsPerCarton) || eggsPerCarton < 30 || eggsPerCarton > 3600) fail(400, 'Check the eggs per carton.');
       spec.stock.eggsPerCarton = eggsPerCarton;
+      if (body.another !== undefined && typeof body.another !== 'boolean') fail(400, 'Check the second collection mark.');
+      if (body.another) spec.stock.another = true;
       spec.stock.lines = eggLines(body.lines, eggsPerCarton);
       break;
     }

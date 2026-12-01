@@ -22,7 +22,6 @@ import { CompanyApi } from './company-api';
           <button type="button" class="co-quiet" (click)="language.toggle()" title="Language / زبان">
             {{ language.lang() === 'ur' ? 'EN' : 'اردو' }}
           </button>
-          @if (auth.getCurrentUser()?.role === 'farm_admin') { <a class="co-quiet" routerLink="/app">Old screens</a> }
           <button type="button" class="co-quiet" (click)="signOut()">Sign out</button>
         </div>
       </header>
@@ -67,12 +66,16 @@ export class CompanyShellComponent implements OnInit, OnDestroy {
       await this.api.loadMe();
       const can = (...n: string[]) => this.api.can(...n);
       this.tabs = [
+        // First for the office; a farm login has none of these and starts on Farm work.
+        { path: 'overview', label: 'Overview', show: can('money.view', 'accounts.view', 'reports.view') },
+        { path: 'farm', label: 'Farm work', show: can('farm.view', 'farm.record', 'farm.manage', 'eggs.collect') },
         { path: 'accounts', label: 'Accounts', show: can('accounts.view') },
         { path: 'money', label: 'Money', show: can('money.view', 'money.receive', 'money.pay', 'money.transfer', 'money.opening') },
-        { path: 'stock', label: 'Stock', show: can('stock.view', 'stock.manage', 'stock.purchase', 'stock.issue', 'stock.opening', 'eggs.collect') },
+        { path: 'stock', label: 'Stock', show: can('stock.view', 'stock.manage', 'stock.purchase', 'stock.issue', 'stock.opening') },
         { path: 'sales', label: 'Sales', show: can('sales.view', 'sales.create') },
         { path: 'other-money', label: 'Expenses and more', show: can('expenses.manage', 'income.manage', 'wages.record',
           'assets.manage', 'personal.manage', 'notes.manage') || (can('accounts.view') && can('money.pay', 'money.receive')) },
+        { path: 'reports', label: 'Reports', show: can('reports.view', 'stock.view', 'accounts.view', 'money.view') },
         { path: 'staff-access', label: 'Staff access', show: this.auth.getCurrentUser()?.role === 'farm_admin' },
       ].filter(t => t.show);
       const here = this.router.url.split('/')[2]?.split('?')[0];

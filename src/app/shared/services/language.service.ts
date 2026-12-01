@@ -68,6 +68,11 @@ export class LanguageService {
     const hit = this.lookup(core);
     if (hit) return lead + hit + trail;
 
+    // "Name (kind)" in pick lists — translate the bracketed word, keep the name.
+    const bracket = /^(.+) \(([^()]+)\)$/.exec(core);
+    const kind = bracket && this.lookup(bracket[2]);
+    if (bracket && kind) return lead + (this.translate(bracket[1]) ?? bracket[1]) + ' (' + kind + ')' + trail;
+
     // "Label: value" — translate the label, keep the value.
     const i = core.indexOf(':');
     if (i > 0) {

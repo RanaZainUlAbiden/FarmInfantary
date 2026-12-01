@@ -67,8 +67,11 @@
   .co-print-root h2 { font-size: 13pt; font-weight: 400; margin: 2mm 0 5mm; }
   .co-print-root table { border-collapse: collapse; margin-bottom: 5mm; }
   .co-print-root th, .co-print-root td { text-align: left; padding: 1.5mm 3mm; }
-  .co-print-lines { width: 100%; }
+  .co-print-lines { width: 100%; font-size: 10pt; }
+  .co-print-lines td.co-nowrap { white-space: nowrap; }
   .co-print-lines th, .co-print-lines td { border: 1px solid #000; }
-  .co-print-totals { margin-left: auto; font-weight: 700; }
+  .co-print-lines thead { display: table-header-group; }
+  .co-print-lines tr { break-inside: avoid; }
+  .co-print-totals { margin-left: auto; font-weight: 700; break-inside: avoid; }
   .co-print-sign { margin-top: 18mm; }
 }

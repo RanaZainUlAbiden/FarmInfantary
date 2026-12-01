@@ -424,11 +424,8 @@ try {
     refused(await post(`/stock/documents/${purchase1}/void`, { reason: 'x' }, other), 404);
     refused(await req('PUT', '/api/company/products/' + feed, { name: 'x', category: 'feed', active: true, version: 1, units: [] }, other), 404);
   });
-  await check('the old SQL endpoint and direct changes cannot touch the stock book', async () => {
-    for (const table of CORE_TABLES) {
-      const r = await req('POST', '/api/db/get', { sql: `SELECT * FROM ${table}` }, owner);
-      assert.equal(r.json().success, false, table);
-    }
+  await check('no SQL route exists and direct changes cannot touch the stock book', async () => {
+    assert.equal((await req('POST', '/api/db/get', { sql: 'SELECT * FROM core_stock_moves' }, owner)).statusCode, 404);
     for (const sql of ['DELETE FROM core_stock_moves', 'UPDATE core_stock_moves SET cost_paisa=0', 'UPDATE core_stock_lines SET amount_paisa=0',
       'DELETE FROM core_egg_moves', 'UPDATE core_egg_moves SET eggs=1', 'DELETE FROM core_lots', 'DELETE FROM core_products']) {
       const c = await runtime.connect();

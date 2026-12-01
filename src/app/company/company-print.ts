@@ -13,6 +13,9 @@ export interface PrintDoc {
   footer?: string;
 }
 
+/** An amount, a date or an entry number: never broken over two lines on paper. */
+const WHOLE = /^(-?Rs\. [\d,.]+|\d{4}-\d{2}-\d{2}|[A-Z]{1,2}-\d{4,})$/;
+
 function el(tag: string, text = '', className = '') {
   const node = document.createElement(tag);
   if (text) node.textContent = text;
@@ -32,19 +35,23 @@ export function buildPrintPage(doc: PrintDoc): HTMLElement {
   };
   root.append(pairs(doc.facts.filter(f => f[1]), 'co-print-facts'));
   if (doc.columns && doc.rows) {
-    const table = el('table', '', 'co-print-lines'), head = el('tr');
+    const table = el('table', '', 'co-print-lines'), head = el('tr'), body = el('tbody');
     for (const column of doc.columns) head.append(el('th', column));
-    table.append(head);
+    // A real table head is repeated at the top of every printed page.
+    const top = el('thead'); top.append(head); table.append(top, body);
     for (const cells of doc.rows) {
       const row = el('tr');
-      for (const cell of cells) row.append(el('td', cell));
-      table.append(row);
+      for (const cell of cells) row.append(el('td', cell, WHOLE.test(cell) ? 'co-nowrap' : ''));
+      body.append(row);
     }
     root.append(table);
   }
   if (doc.totals) root.append(pairs(doc.totals, 'co-print-totals'));
   if (doc.footer) root.append(el('p', doc.footer));
-  root.append(el('p', 'Signature: ______________________', 'co-print-sign'));
+  // The word and the line are separate, so the word can be shown in Urdu.
+  const sign = el('p', '', 'co-print-sign');
+  sign.append(el('span', 'Signature:'), el('span', ' ______________________'));
+  root.append(sign);
   return root;
 }
 

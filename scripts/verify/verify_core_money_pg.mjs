@@ -183,12 +183,10 @@ try {
   });
 
   // ── The old SQL endpoint and the database itself ───────────────────────
-  await check('the old SQL endpoint cannot read or write any 2.0 record', async () => {
-    for (const table of [...CORE_TABLES, 'core_permissions']) {
-      assert.equal(ok2(await post('/api/db/get', { sql: `SELECT * FROM ${table}` })).success, false, table);
-      assert.equal(ok2(await post('/api/db/get', { sql: `WITH ${table} AS (SELECT * FROM ${table}) SELECT * FROM ${table}` })).success, false, table);
+  await check('there is no route that accepts SQL from the browser', async () => {
+    for (const path of ['/api/db/get', '/api/db/run', '/api/db/batch', '/api/db/tx/begin']) {
+      assert.equal((await post(path, { sql: 'SELECT * FROM core_money_entries' })).statusCode, 404, path);
     }
-    assert.equal(ok2(await post('/api/db/run', { sql: 'UPDATE core_money_entries SET amount_paisa=1' })).success, false);
   });
   function ok2(r) { assert.equal(r.statusCode, 200, r.body); return r.json(); }
   async function asRuntime(sql) {

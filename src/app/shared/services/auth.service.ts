@@ -2,10 +2,6 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { firstValueFrom, timeout } from 'rxjs';
-import { FlockService } from './flock.service';
-import { FarmUnitService } from './farm-unit.service';
-import { PendingStateService } from './pending-state.service';
-import { HttpPlatformApi } from '../platform/http-platform-api';
 
 export interface SessionUser {
   userId: number; username: string; role: 'super_admin' | 'farm_admin' | 'staff'; farmId: number | null;
@@ -13,7 +9,7 @@ export interface SessionUser {
 }
 const businessTypes = ['broiler_distribution', 'layer_distribution', 'all', 'broiler', 'layer', 'distribution'];
 export function safeReturnUrl(value: unknown): string {
-  return typeof value === 'string' && /^(?:\/(?:app|company)(?:\/|\?|$)|\/team(?:\?|$))/.test(value) && !/[\\\u0000-\u001f]/.test(value) ? value : '/app';
+  return typeof value === 'string' && /^\/company(?:\/|\?|$)/.test(value) && !/[\\\u0000-\u001f]/.test(value) ? value : '/company';
 }
 
 /** Only server cookie responses establish identity. Storage is UI cache only. */
@@ -29,8 +25,7 @@ export class AuthService {
   get sessionEpoch(): number { return this.epoch; }
   get logoutPending(): boolean { return sessionStorage.getItem('fi_logout_pending') === '1'; }
 
-  constructor(private http: HttpClient, private router: Router, private flocks: FlockService,
-    private units: FarmUnitService, private pending: PendingStateService, private platform: HttpPlatformApi) {
+  constructor(private http: HttpClient, private router: Router) {
     localStorage.removeItem('currentFarm'); localStorage.removeItem('businessType');
     window.addEventListener('storage', event => {
       if (event.key === 'fi_auth_event') this.invalidate('Your sign-in changed in another tab. Sign in again.');
@@ -42,8 +37,12 @@ export class AuthService {
     return ['farm_admin', 'staff'].includes(value.role) && Number.isSafeInteger(value.farmId) && value.farmId > 0 &&
       value.farm?.farm_id === value.farmId && typeof value.farm.farm_name === 'string' && businessTypes.includes(value.farm.business_type);
   }
+  /** Removes anything the previous account (or the old screens) left in the browser. */
   private resetAccountState() {
-    this.platform.resetSession(); this.flocks.reset(); this.units.reset(); this.pending.clearAll();
+    for (let i = sessionStorage.length - 1; i >= 0; i--) {
+      const key = sessionStorage.key(i);
+      if (key?.startsWith('pending_state_')) sessionStorage.removeItem(key);
+    }
     for (const key of ['currentFarm', 'businessType', 'currentFlock', 'currentUnit', 'lastBroilerFlockId',
       'lastLayerBatchId', 'lastBroilerUnitId', 'lastLayerUnitId', 'activeBusinessTab', 'lastRouteByTab']) localStorage.removeItem(key);
   }
@@ -113,22 +112,16 @@ export class AuthService {
   invalidate(message = 'Your session ended. Sign in again.', expectedEpoch = this.epoch) {
     if (expectedEpoch !== this.epoch) return;
     const returnUrl = safeReturnUrl(this.router.url); this.clearIdentity(message);
-    if (/^\/(app|access|admin|team|company)(?:\/|\?|$)/.test(this.router.url)) {
+    if (/^\/(access|admin|company)(?:\/|\?|$)/.test(this.router.url)) {
       void this.router.navigate(['/login'], { replaceUrl: true, queryParams: { returnUrl } });
     }
-  }
-  // Compatibility for older callers; module assignment belongs to platform administration.
-  async updateBusinessType(_farmId: number, _businessType: string): Promise<any> {
-    return { success: false, error: 'Only a super administrator can assign account modules.' };
   }
   getCurrentUser(): SessionUser | null { return this.user ? { ...this.user, farm: this.user.farm ? { ...this.user.farm } : null } : null; }
   getCurrentFarm(): any { return this.user?.farm ? { ...this.user.farm } : null; }
   isLoggedIn(): boolean { return this.user !== null; }
-  canUseBusinessApp(): boolean { return this.user?.role === 'farm_admin' && this.user.farm !== null; }
-  landingUrl(returnUrl: unknown = '/app'): string {
+  /** Owners and staff use the business screens; each action checks their permission. */
+  landingUrl(returnUrl: unknown = '/company'): string {
     if (this.user?.role === 'super_admin') return '/admin';
-    if (this.canUseBusinessApp()) return safeReturnUrl(returnUrl);
-    // Staff use only the 2.0 screens, where each action checks their permission.
-    return this.user?.role === 'staff' ? '/company' : '/access';
+    return this.user ? safeReturnUrl(returnUrl) : '/access';
   }
 }

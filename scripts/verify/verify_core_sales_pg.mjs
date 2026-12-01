@@ -38,7 +38,7 @@ try {
     await seed.query("INSERT INTO farm_units(unit_id,farm_id,unit_name,module_type) VALUES(1,1,'North','broiler'),(2,1,'South','layer')");
     await seed.query("INSERT INTO flocks(flock_id,farm_id,flock_name,start_date,unit_id) VALUES(1,1,'Flock 1','2025-01-01',1)");
     await seed.query("INSERT INTO batches(batch_id,farm_id,batch_name,start_date,initial_birds,unit_id) VALUES(1,1,'Batch 1','2025-01-01',100,2),(2,1,'Batch 2','2025-01-01',50,2)");
-    await seed.query("INSERT INTO layer_health(batch_id,day_number,date,mortality) VALUES(1,10,'2025-01-10',10)");
+    await seed.query("INSERT INTO core_health_days(farm_id,batch_id,day_number,business_date,total_birds,mortality,created_by) VALUES(1,1,10,'2025-01-10',100,10,1)");
     await seed.query("SELECT set_config('app.farm_id','',false)");
   } finally { seed.release(); }
   const secret = randomBytes(32).toString('base64url');

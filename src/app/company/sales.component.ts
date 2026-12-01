@@ -122,7 +122,7 @@ const VIEWS = [
           <div class="co-row"><button type="button" (click)="form.lines.push(newEggLine())">Add row</button></div>
           @if (eggStock) {
             <p class="co-note"><span>In stock:</span>
-              @for (g of grades; track g.key) { <span> {{ g.label }} {{ eggStock.totals[g.key] }} ·</span> }
+              @for (g of grades; track g.key) { <span>{{ g.label }}</span> {{ eggStock.totals[g.key] }} ·  }
               <span>The oldest eggs are sold first.</span></p>
           }
         }

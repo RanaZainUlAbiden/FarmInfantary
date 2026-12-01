@@ -40,22 +40,22 @@ try{
  });
  const farm=ok(await request('POST','/api/admin/farms',{farmName:'Production fixture farm',businessType:'all',username:'release.owner',password},root));
  const owner=(await login('release.owner')).headers['set-cookie'].split(';')[0];
- await check('reviewed owner-only profile runs real guarded SQL and safe owner exports',async()=>{
-  ok(await request('POST','/api/db/get',{sql:'SELECT farm_id,farm_name FROM farms',params:[]},owner));assert.equal(ok(await request('GET','/api/account/entitlement',undefined,owner)).active,true);
+ await check('reviewed profile serves typed actions and safe owner exports, with no SQL route',async()=>{
+  ok(await request('GET','/api/company/accounts',undefined,owner));assert.equal(ok(await request('GET','/api/account/entitlement',undefined,owner)).active,true);
   const exportResult=await request('GET','/api/account/export',undefined,owner);assert.equal(exportResult.statusCode,200);assert.equal(exportResult.json().farm.farm_id,farm.farmId);
-  assert.equal((await request('POST','/api/db/run',{sql:'DELETE FROM products',deleteAuthorized:true},owner)).json().success,false);
+  assert.equal((await request('POST','/api/db/run',{sql:'DELETE FROM products'},owner)).statusCode,404);
  });
- await check('concurrent owner reads stay scoped and bounded, and readiness checks both pools',async()=>{
-  const start=Date.now(),results=await Promise.all(Array.from({length:20},()=>request('POST','/api/db/get',{sql:'SELECT farm_id,farm_name FROM farms',params:[]},owner)));
-  assert.ok(results.every(r=>r.statusCode===200));assert.ok(results.some(r=>r.json().success));for(const r of results)if(r.json().success)assert.ok(r.json().data.every(row=>row.farm_id===farm.farmId));
+ await check('concurrent owner reads all succeed and readiness checks both pools',async()=>{
+  const start=Date.now(),results=await Promise.all(Array.from({length:20},()=>request('GET','/api/company/accounts',undefined,owner)));
+  assert.ok(results.every(r=>r.statusCode===200&&r.json().success));
   assert.equal((await app.inject({method:'GET',url:'/api/ready'})).statusCode,200);console.log('  Concurrent smoke: 20 reads in '+(Date.now()-start)+'ms');
  });
- await check('platform metadata administration never grants a platform business SQL bypass',async()=>{assert.equal((await request('POST','/api/db/get',{sql:'SELECT * FROM products'},root)).statusCode,403);});
- await check('staff remain denied in the production owner-only profile',async()=>{
+ await check('platform metadata administration never grants a way into business records',async()=>{assert.equal((await request('GET','/api/company/accounts',undefined,root)).statusCode,403);});
+ await check('a new staff account has no business access and cannot export',async()=>{
   const meta=ok(await request('GET','/api/admin/farms/'+farm.farmId,undefined,root)).farm;
   ok(await request('PUT','/api/admin/farms/'+farm.farmId,{farmName:meta.farm_name,businessType:meta.business_type,status:'active',seatLimit:1,allowStaffCreation:false,expectedVersion:meta.admin_version},root));
   ok(await request('POST',`/api/admin/farms/${farm.farmId}/staff`,{username:'release.staff',password},root));const staff=(await login('release.staff')).headers['set-cookie'].split(';')[0];
-  assert.equal((await request('POST','/api/db/get',{sql:'SELECT 1',role:'farm_admin'},staff)).statusCode,403);assert.equal((await request('GET','/api/account/export',undefined,staff)).statusCode,403);
+  assert.equal((await request('GET','/api/company/accounts',undefined,staff)).statusCode,403);assert.equal((await request('GET','/api/account/export',undefined,staff)).statusCode,403);
  });
  await check('unexpected private-role business grants are detected as deployment drift',async()=>{
   await f.pool.query(`GRANT SELECT ON ${f.schema}.expenses TO ${roles[0]}`);await assert.rejects(attestAuthRole(auth,{schema:f.schema}),/business/);await f.pool.query(`REVOKE SELECT ON ${f.schema}.expenses FROM ${roles[0]}`);await attestAuthRole(auth,{schema:f.schema});

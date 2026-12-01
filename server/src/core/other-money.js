@@ -12,7 +12,7 @@
  *   asset_opening     nothing: it was owned already       (neither)
  *   asset_sale        money in, OR the buyer owes us      (neither)
  */
-import { fail } from './values.js';
+import { fail, rupees } from './values.js';
 
 export const BUSINESS_EXPENSE_KINDS = Object.freeze(['expense', 'wage']);
 export const BUSINESS_INCOME_KINDS = Object.freeze(['other_income']);
@@ -35,6 +35,13 @@ export async function checkOtherMoney(c, farmId, spec) {
   if (spec.kind === 'ushr_payment') {
     // Ushr is for a broiler flock.
     if (!spec.tags?.flockId) fail(400, 'Choose the farm and flock this ushr is for.');
+    const saved = (await c.query(`SELECT a.amount_paisa - COALESCE((SELECT SUM(d.amount_paisa) FROM core_documents d
+          WHERE d.farm_id=a.farm_id AND d.flock_id=a.flock_id AND d.kind='ushr_payment' AND d.voided_at IS NULL),0)::bigint AS due
+        FROM core_ushr_assessments a WHERE a.farm_id=$1 AND a.flock_id=$2 AND a.voided_at IS NULL`,
+    [farmId, spec.tags.flockId])).rows[0];
+    if (saved && spec.amount > saved.due) {
+      fail(409, `This is more than the ushr still due for this flock: ${rupees(Math.max(0, Number(saved.due)))}.`);
+    }
   }
   if (!['asset_purchase', 'asset_opening', 'asset_sale'].includes(spec.kind)) return;
   if (!(await c.query('SELECT 1 FROM core_assets WHERE farm_id=$1 AND asset_id=$2', [farmId, spec.assetId])).rowCount) {

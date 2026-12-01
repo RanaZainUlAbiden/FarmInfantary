@@ -12,6 +12,8 @@ import { parseDocument } from './documents.js';
 import { registerStockRoutes } from './stock-routes.js';
 import { registerSalesRoutes } from './sales-routes.js';
 import { registerOtherRoutes } from './other-routes.js';
+import { registerFarmRoutes } from './farm-routes.js';
+import { registerReportRoutes } from './report-routes.js';
 import { postDocument, voidDocument, lockBusiness, history, cashBalance, bankBalance, accountBalance,
   rebuildAllocations, checkAllocations } from './ledger.js';
 import { CoreError, fail, fields, id, text, businessDate, businessToday } from './values.js';
@@ -312,6 +314,8 @@ export function registerCoreRoutes(app, { session, runtime, pool }) {
   registerStockRoutes(app, { scope, need, needAny, read, write });
   registerSalesRoutes(app, { scope, need, read, write });
   registerOtherRoutes(app, { scope, need, needAny, read, write });
+  registerFarmRoutes(app, { scope, need, needAny, read, write });
+  registerReportRoutes(app, { scope, need, read, write });
 
   // ── Staff permissions (platform metadata, private auth login) ─
   async function staffMember(client, req) {

@@ -284,9 +284,9 @@ try {
     refused(await post('/documents', body('asset_opening', 1, { assetId: theirs })), 404);
     assert.deepEqual(ok(await get('/debt-notes', other)).notes, []);
   });
-  await check('the old SQL route and direct deletes cannot reach the new records', async () => {
+  await check('no SQL route exists and direct deletes cannot reach the new records', async () => {
+    assert.equal((await req('POST', '/api/db/get', { sql: 'SELECT * FROM core_assets' }, owner)).statusCode, 404);
     for (const table of ['core_categories', 'core_assets', 'core_debt_notes']) {
-      assert.equal((await req('POST', '/api/db/get', { sql: `SELECT * FROM ${table}` }, owner)).json().success, false, table);
       const c = await runtime.connect();
       try { await assert.rejects(c.query(`DELETE FROM ${table}`), e => e.code === '42501'); } finally { c.release(); }
     }

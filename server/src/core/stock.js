@@ -228,6 +228,16 @@ async function planEggs(c, farmId, spec) {
       AND voided_at IS NULL`, [farmId, batchId]);
     if (found.rowCount) fail(409, 'Opening eggs for this batch are already entered. Correct or void the first entry.');
   }
+  // A batch's collection enters the central store once. A real second round on
+  // the same day must be said to be one, so the same eggs are not typed twice.
+  if (spec.kind === 'egg_collection' && !spec.stock.another) {
+    const same = await c.query(`SELECT doc_number FROM core_documents WHERE farm_id=$1 AND kind='egg_collection' AND batch_id=$2
+      AND business_date=$3 AND voided_at IS NULL LIMIT 1`, [farmId, batchId, spec.date]);
+    if (same.rowCount) {
+      fail(409, `Eggs of this batch are already entered for this date (collection number ${same.rows[0].doc_number}). ` +
+        'If this is another collection, mark it as a second collection.');
+    }
+  }
   const eggs = spec.stock.lines.map(line => ({ ...line, batchId, eggsPerCarton: spec.stock.eggsPerCarton,
     eggs: eggCount(line, spec.stock.eggsPerCarton) }));
   return { amount: 0, lines: [], eggs, accounts: [], partyId: null };

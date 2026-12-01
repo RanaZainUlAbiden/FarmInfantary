@@ -1,12 +1,17 @@
 # db/ — PostgreSQL schema and migrations
 
+> **2.0:** new tables are `core_` tables added by numbered migrations. Their money
+> is whole paisa in `bigint`, they may use deferred foreign keys, and the root
+> `CLAUDE.md` rules apply. The browser no longer sends SQL. Text below about
+> `double precision`, foreign keys and placeholders describes the old tables.
+
 60 tables ported from `Talha Farm/electron/database.js` (`createTables`).
 Source of truth for the tenancy classification: `docs/ARCHITECTURE.md`.
 
 ```
 schema/      001_tables · 002_indexes · 003_rls · 004_roles · 005_auth
 migrations/  numbered, forward-only, advisory-locked
-seeds/       permission-catalogue.json — 50 current menu-derived keys
+seeds/       empty (the old permission catalogue was removed)
 (no import/ — D14: fresh app, no data migration)
 ```
 

@@ -164,7 +164,7 @@ On 2026-12-01 the user approved the phase 0 plan and asked for work to continue 
 | 12 | 4 | Which bank accounts really exist? | Use only accounts that exist at a bank | Not answered |
 | 13 | 3 | Can cash go below zero, for example when an earlier receipt has not been entered? | Block it, or allow it only with the right permission and a reason | Not answered |
 | 14 | 4 | Who goes in Other Ledgers? | Anyone who is not a customer, supplier, broker or worker | Not answered |
-| 15 | 6 | How is ushr worked out? | For each broiler flock, using the agreed profit figure, saved when calculated | Not answered |
+| 15 | 6 | How is ushr worked out? | For each broiler flock, using the agreed profit figure, saved when calculated | Not answered by the client. Working assumption (2026-12-01): suggestion used, with profit on all sales and the desktop app's 5% default |
 | 16 | 7 | When will the business switch? | Start of a month, or between flocks | Not answered |
 
 ## 9. Build order

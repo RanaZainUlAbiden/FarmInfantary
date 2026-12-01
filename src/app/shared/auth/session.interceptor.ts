@@ -5,7 +5,7 @@ import { AuthService } from '../services/auth.service';
 export const sessionInterceptor: HttpInterceptorFn = (request, next) => {
   if (!/^\/?api\//.test(request.url)) return next(request);
   const auth = inject(AuthService), epoch = auth.sessionEpoch;
-  const guarded = /^\/?api\/(db\/|settings\/|account\/|admin\/|company\/)/.test(request.url), user = auth.getCurrentUser();
+  const guarded = /^\/?api\/(account\/|admin\/|company\/)/.test(request.url), user = auth.getCurrentUser();
   if (guarded && !user) return throwError(() => new HttpErrorResponse({ status: 401, error: { success: false, error: 'Please sign in.' } }));
   request = request.clone({ withCredentials: true,
     ...(guarded && user ? { setHeaders: { 'X-FI-Session-Context': `${user.userId}:${user.farmId ?? 'platform'}` } } : {}) });
