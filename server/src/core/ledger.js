@@ -15,6 +15,7 @@ import { planStock, writeStock, checkStockAfterVoid } from './stock.js';
 import { planSales } from './sales.js';
 import { checkOtherMoney, checkAssetsAfter, ACCOUNT_KINDS_FOR } from './other-money.js';
 import { domainOf, SALE_KINDS, DOMAIN_NAMES } from './domain.js';
+import { checkAfterOpening } from './opening-routes.js';
 import { fail, rupees } from './values.js';
 
 export const lockBusiness = (c, farmId) =>
@@ -276,6 +277,7 @@ export async function postDocument(c, actor, spec, { showAmounts = false } = {})
   await checkSingleOpening(c, actor.farmId, spec.kind, entries);
   await checkOtherMoney(c, actor.farmId, spec);
   const tags = await checkTags(c, actor.farmId, plan?.tags ?? spec.tags);
+  await checkAfterOpening(c, actor.farmId, spec.kind, spec.date, tags, (plan?.eggs ?? []).map(e => e.batchId));
   const docId = (await c.query(`INSERT INTO core_documents(farm_id,kind,business_date,amount_paisa,note,unit_id,flock_id,batch_id,
       request_id,request_hash,replaces_doc_id,created_by,party_account_id,details,category_id,asset_id,doc_number)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,

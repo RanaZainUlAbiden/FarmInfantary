@@ -177,6 +177,7 @@ async function planBirdSale(c, farmId, spec) {
 /** Hens left in a batch: placed, less deaths recorded in Flock Health, less hens sold. */
 export async function hensAlive(c, farmId, batchId) {
   return (await c.query(`SELECT (b.initial_birds
+      - COALESCE((SELECT SUM(o.hens_sold) FROM core_group_openings o WHERE o.farm_id=b.farm_id AND o.batch_id=b.batch_id AND o.voided_at IS NULL),0)
       - COALESCE((SELECT SUM(h.mortality) FROM core_health_days h WHERE h.farm_id=b.farm_id AND h.batch_id=b.batch_id AND h.is_removed=0),0)
       - COALESCE((SELECT SUM(s.hens) FROM core_sale_lines s
           JOIN core_documents d ON d.farm_id=s.farm_id AND d.doc_id=s.doc_id AND d.voided_at IS NULL

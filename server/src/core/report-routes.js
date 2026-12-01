@@ -9,6 +9,7 @@ import { history } from './ledger.js';
 import { figures, signedShare, profitOnReceived, splitByValue, ushrAmount } from './report-figures.js';
 import { latestFcr, sheetTotals } from './farm-figures.js';
 import { thousandths, inUnits, EGG_GRADES } from './quantity.js';
+import { OPENING_AMOUNTS } from './opening-routes.js';
 import { fail, fields, id, text, businessDate, businessToday, requestId } from './values.js';
 
 const live = (d, m) => `${d}.farm_id=${m}.farm_id AND ${d}.doc_id=${m}.doc_id AND ${d}.voided_at IS NULL`;
@@ -47,13 +48,27 @@ WITH docs AS (
     JOIN core_stock_lines s ON s.farm_id=m.farm_id AND s.line_id=m.line_id
     JOIN core_products p ON p.farm_id=s.farm_id AND p.product_id=s.product_id
     WHERE d.kind IN ('farm_issue','farm_return')
+  UNION ALL
+  -- Figures from before the switch: flock and batch reports only ($6), because
+  -- company profit starts when the business starts using the app.
+  SELECT v.line,CASE WHEN o.flock_id IS NULL THEN b.unit_id ELSE f.unit_id END,o.flock_id,o.batch_id,v.amount
+    FROM core_group_openings o
+    LEFT JOIN flocks f ON f.farm_id=o.farm_id AND f.flock_id=o.flock_id
+    LEFT JOIN batches b ON b.farm_id=o.farm_id AND b.batch_id=o.batch_id
+    CROSS JOIN LATERAL (VALUES ${OPENING_AMOUNTS.map(([line, column]) => `('${line}',o.${column})`).join(',')}) v(line,amount)
+    WHERE o.farm_id=$1 AND o.voided_at IS NULL AND $6::boolean AND v.amount<>0
 )
 SELECT line,unit_id AS "unitId",flock_id AS "flockId",batch_id AS "batchId",SUM(amount)::bigint AS amount
 FROM rows WHERE ($4::bigint IS NULL OR flock_id=$4) AND ($5::bigint IS NULL OR batch_id=$5)
 GROUP BY line,unit_id,flock_id,batch_id`;
 
-const profitRows = async (c, farmId, { from = null, to = null, flockId = null, batchId = null } = {}) =>
-  (await c.query(PROFIT_LINES, [farmId, from, to, flockId, batchId])).rows;
+const profitRows = async (c, farmId, { from = null, to = null, flockId = null, batchId = null, openings = false } = {}) =>
+  (await c.query(PROFIT_LINES, [farmId, from, to, flockId, batchId, openings])).rows;
+
+/** Which flocks and batches have figures from before the switch, and any income among them. */
+const openingFlags = async (c, farmId) => (await c.query(`SELECT flock_id AS "flockId",batch_id AS "batchId",
+    (bird_sales+egg_sales+hen_sales+other_income)>0 AS "hasIncome" FROM core_group_openings WHERE farm_id=$1 AND voided_at IS NULL`,
+  [farmId])).rows;
 
 /**
  * What is still unpaid on sales and on other income put on account: the part of
@@ -148,8 +163,10 @@ function groupProfit(type, group, rows, unpaid, extra = {}) {
   if (!result.lines.feedCost) warnings.push('no_feed_cost');
   if (extra.openingEggs) warnings.push('opening_eggs');
   if (extra.eggsInStock) warnings.push('eggs_in_stock');
+  if (extra.opening) warnings.push('opening_figures');
   return { type, ...group, ...result, unpaidPaisa, warnings,
-    profitOnReceivedPaisa: closed && result.incomePaisa > 0
+    // How much of the income from before the switch was paid is not recorded.
+    profitOnReceivedPaisa: closed && result.incomePaisa > 0 && !extra.opening?.hasIncome
       ? result.profitPaisa - signedShare(result.profitPaisa, unpaidPaisa, result.incomePaisa) : null };
 }
 
@@ -157,14 +174,15 @@ async function oneGroup(c, farmId, type, key) {
   const group = (await c.query(groupsSql[type], [farmId, key])).rows[0];
   if (!group) fail(404, type === 'flock' ? 'Flock not found.' : 'Batch not found.');
   const column = type + 'Id';
-  const rows = await profitRows(c, farmId, { [column]: key });
+  const rows = await profitRows(c, farmId, { [column]: key, openings: true });
+  const opening = (await openingFlags(c, farmId)).find(o => o[column] === key);
   const unpaid = (await unpaidParts(c, farmId)).filter(b => b[column] === key);
-  let extra = {};
+  let extra = { opening };
   if (type === 'batch') {
     const eggs = (await c.query(`SELECT COALESCE(SUM(m.eggs),0)::bigint AS "inStock",
         COALESCE(BOOL_OR(d.kind='opening_eggs'),false) AS "openingEggs"
       FROM core_egg_moves m JOIN core_documents d ON ${live('d', 'm')} WHERE m.farm_id=$1 AND m.batch_id=$2`, [farmId, key])).rows[0];
-    extra = { openingEggs: eggs.openingEggs, eggsInStock: eggs.inStock > 0 };
+    extra = { opening, openingEggs: eggs.openingEggs, eggsInStock: eggs.inStock > 0 };
   }
   return groupProfit(type, group, rows, unpaid, extra);
 }
@@ -205,13 +223,15 @@ export function registerReportRoutes(app, { scope, need, read, write }) {
   app.get('/api/company/reports/groups', scope, req => {
     need(req, 'reports.view');
     return read(req, async (c, a) => {
-      const rows = await profitRows(c, a.farmId), unpaid = await unpaidParts(c, a.farmId);
+      const rows = await profitRows(c, a.farmId, { openings: true }), unpaid = await unpaidParts(c, a.farmId);
+      const flags = await openingFlags(c, a.farmId);
       const groups = [];
       for (const type of ['flock', 'batch']) {
         const column = type + 'Id';
         for (const group of (await c.query(groupsSql[type], [a.farmId, null])).rows) {
           const { lines, warnings, ...summary } = groupProfit(type, group,
-            rows.filter(r => r[column] === group.id), unpaid.filter(b => b[column] === group.id));
+            rows.filter(r => r[column] === group.id), unpaid.filter(b => b[column] === group.id),
+            { opening: flags.find(o => o[column] === group.id) });
           groups.push(summary);
         }
       }
@@ -409,6 +429,7 @@ export function registerReportRoutes(app, { scope, need, read, write }) {
           result.batches = [];
           for (const g of (await c.query(groupsSql.batch, [a.farmId, null])).rows.filter(g => g.status === 'active').slice(0, 50)) {
             const row = (await c.query(`SELECT (b.initial_birds
+                - COALESCE((SELECT SUM(o.hens_sold) FROM core_group_openings o WHERE o.farm_id=b.farm_id AND o.batch_id=b.batch_id AND o.voided_at IS NULL),0)
                 - COALESCE((SELECT SUM(h.mortality) FROM core_health_days h WHERE h.farm_id=b.farm_id AND h.batch_id=b.batch_id AND h.is_removed=0),0)
                 - COALESCE((SELECT SUM(s.hens) FROM core_sale_lines s JOIN core_documents d ON ${live('d', 's')}
                     WHERE d.farm_id=b.farm_id AND d.batch_id=b.batch_id AND s.item='hen'),0))::bigint AS "hensLeft",

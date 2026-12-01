@@ -76,6 +76,8 @@ export class CompanyShellComponent implements OnInit, OnDestroy {
         { path: 'other-money', label: 'Expenses and more', show: can('expenses.manage', 'income.manage', 'wages.record',
           'assets.manage', 'personal.manage', 'notes.manage') || (can('accounts.view') && can('money.pay', 'money.receive')) },
         { path: 'reports', label: 'Reports', show: can('reports.view', 'stock.view', 'accounts.view', 'money.view') },
+        { path: 'opening', label: 'Opening figures', show: can('money.opening') ||
+          ['reports.view', 'accounts.view', 'money.view', 'costs.view'].every(p => can(p)) },
         { path: 'staff-access', label: 'Staff access', show: this.auth.getCurrentUser()?.role === 'farm_admin' },
       ].filter(t => t.show);
       const here = this.router.url.split('/')[2]?.split('?')[0];

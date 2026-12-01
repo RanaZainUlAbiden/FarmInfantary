@@ -24,7 +24,7 @@ without answers to the open questions, using best judgment. **Nothing below mark
 | 10 | Brokers and customers | Separate lists, linkable (2026-12-01: user said to use this suggestion) | Low |
 | 13 | Cash below zero | Blocked (needed by the phase 1 money book) | Low |
 
-Phase 6 report and ushr choices are in [`V2_PHASE6.md`](V2_PHASE6.md). Phase 5 notes, including what was removed, are in [`V2_PHASE5.md`](V2_PHASE5.md).
+Phase 7 notes are in [`V2_PHASE7.md`](V2_PHASE7.md) and the live steps in [`V2_GO_LIVE.md`](V2_GO_LIVE.md). Phase 6 report and ushr choices are in [`V2_PHASE6.md`](V2_PHASE6.md). Phase 5 notes, including what was removed, are in [`V2_PHASE5.md`](V2_PHASE5.md).
 
 Phase 4 choices are in [`V2_PHASE4.md`](V2_PHASE4.md). Phase 2 stock choices are listed in [`V2_PHASE2.md`](V2_PHASE2.md).
 

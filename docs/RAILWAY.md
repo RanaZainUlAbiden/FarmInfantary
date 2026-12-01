@@ -1,5 +1,9 @@
 # Railway — FarmInfantary
 
+> **2.0:** before releasing version 2.0, follow [`V2_GO_LIVE.md`](V2_GO_LIVE.md). It
+> upgrades the database, after which the old app will not start again. This page
+> otherwise records the earlier release.
+
 Latest screen repair: main commit `dd8c004` automatically deployed successfully
 as `294e415b-bd9d-4a51-aa2d-f374e2661817`. Current reviewed source digest is
 `e4d91ede9d913e7c1d180757cf422aadafec2a8bd7e2c7fd8383b40b270907ca`.

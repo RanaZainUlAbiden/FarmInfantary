@@ -14,6 +14,7 @@ export const routes: Routes = [
     loadComponent: () => import('./company/company-shell.component').then(m => m.CompanyShellComponent),
     children: [
       { path: 'overview', loadComponent: () => import('./company/overview.component').then(m => m.OverviewComponent) },
+      { path: 'opening', loadComponent: () => import('./company/opening.component').then(m => m.OpeningComponent) },
       { path: 'reports', loadComponent: () => import('./company/reports.component').then(m => m.ReportsComponent) },
       { path: 'farm', loadComponent: () => import('./company/farm.component').then(m => m.FarmComponent) },
       { path: 'accounts', loadComponent: () => import('./company/accounts.component').then(m => m.AccountsComponent) },

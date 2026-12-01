@@ -11,7 +11,9 @@ removed; it is in Git history up to commit `750b8fd`.
 |------|-----|
 | [Product brief](docs/web-app-brief.md) | What the app must do |
 | [Decisions and plan](docs/V2_DECISIONS.md) | Phases, assumptions, open questions |
-| [Phase 6 notes](docs/V2_PHASE6.md) | The latest work and what is not done |
+| [Go-live checklist](docs/V2_GO_LIVE.md) | Steps for the live switch, and the way back |
+| [Phase 7 notes](docs/V2_PHASE7.md) | The latest work, security check and what is not done |
+| [Phase 6 notes](docs/V2_PHASE6.md) | Reports, ushr and printing |
 | [Phase 5 notes](docs/V2_PHASE5.md) | Removal of the old system |
 | [Authentication](docs/AUTHENTICATION.md), [tenant isolation](docs/TENANT_ISOLATION.md) | Sign-in and keeping businesses apart |
 | [Railway runbook](docs/RAILWAY.md) | Deployment and backups |

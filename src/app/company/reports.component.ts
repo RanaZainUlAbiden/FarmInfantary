@@ -32,6 +32,7 @@ const WARNINGS: Record<string, string> = {
   no_chicks_cost: 'No chicks have been issued, so the chicks cost is missing.',
   no_feed_cost: 'No feed has been issued, so the feed cost is missing.',
   opening_eggs: 'Opening eggs of this batch have no cost here.',
+  opening_figures: 'This includes figures from before the new app. They are not in company profit or the farm summary.',
   eggs_in_stock: 'Some eggs of this batch are not sold yet. Eggs in stock are not counted as income or value.',
 };
 const KIND_LABELS: Record<string, string> = { customer: 'Customer', supplier: 'Supplier', broker: 'Broker', worker: 'Worker', other: 'Other', loan: 'Loan' };

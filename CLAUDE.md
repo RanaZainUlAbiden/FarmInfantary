@@ -6,7 +6,7 @@ A web app for a poultry business: farms record work, distribution records money.
 
 `docs/web-app-brief.md` is the product brief and `docs/V2_DECISIONS.md` records
 decisions, assumptions and the phase plan. Phase notes are `docs/V2_PHASE1.md`
-to `V2_PHASE6.md`. Older documents in `docs/` describe the removed conversion
+to `V2_PHASE7.md`, with the live steps in `V2_GO_LIVE.md`. Older documents in `docs/` describe the removed conversion
 (browser SQL); where they differ, the 2.0 documents win.
 
 ## Rules

@@ -39,6 +39,7 @@ export const CORE_GRANTS = Object.freeze({
   core_assets: { identity: 'asset_id', update: ['name','notes','version'], remove: false },
   core_debt_notes: { identity: 'note_id', update: ['person','phone','note_date','amount_paisa','status','notes','is_archived','version'], remove: false },
   core_health_days: { identity: 'health_day_id', update: ['day_number','business_date','total_birds','mortality','feed_bags_milli','avg_weight_milli','fcr_manual_milli','notes','is_removed','version'], remove: false },
+  core_group_openings: { identity: 'opening_id', update: ['voided_at','voided_by','void_reason'], remove: false },
   core_ushr_assessments: { identity: 'assessment_id', update: ['voided_at','voided_by','void_reason'], remove: false },
   core_farm_records: { identity: 'record_id', update: ['is_removed'], remove: false },
 });

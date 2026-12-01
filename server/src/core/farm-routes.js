@@ -166,6 +166,7 @@ export function registerFarmRoutes(app, { scope, need, needAny, read, write }) {
           if (v.initialBirds < sold) fail(409, `${sold} hens from this batch are already sold.`);
           await c.query(`UPDATE batches SET batch_name=$3,start_date=$4,end_date=$5,status=$6,initial_birds=$7,breed=$8
             WHERE farm_id=$1 AND batch_id=$2`, [a.farmId, old.id, v.name, v.startDate, end, b.status, v.initialBirds, v.breed]);
+          await checkBatchBirds(c, a.farmId, old.id);
         }
         await history(c, a, type + '.updated', old.id, { before: old, after: { ...v, status: b.status, endDate: end } });
         return { id: old.id };
@@ -220,6 +221,7 @@ export function registerFarmRoutes(app, { scope, need, needAny, read, write }) {
   /** Deaths and hens already sold can never exceed the birds placed in a batch. */
   async function checkBatchBirds(c, farmId, batchId) {
     const left = (await c.query(`SELECT (b.initial_birds
+        - COALESCE((SELECT SUM(o.hens_sold) FROM core_group_openings o WHERE o.farm_id=b.farm_id AND o.batch_id=b.batch_id AND o.voided_at IS NULL),0)
         - COALESCE((SELECT SUM(h.mortality) FROM core_health_days h WHERE h.farm_id=b.farm_id AND h.batch_id=b.batch_id AND h.is_removed=0),0)
         - COALESCE((SELECT SUM(s.hens) FROM core_sale_lines s JOIN core_documents d ON d.farm_id=s.farm_id AND d.doc_id=s.doc_id AND d.voided_at IS NULL
             WHERE d.farm_id=b.farm_id AND d.batch_id=b.batch_id AND s.item='hen'),0))::bigint AS n
@@ -359,12 +361,15 @@ export function registerFarmRoutes(app, { scope, need, needAny, read, write }) {
       used: await used(c, farmId, column, group.id),
     };
     if (type === 'flock') return { ...result, fcr: latestFcr(sheet), birdWeightSoldMilli: sold.birdWeightMilli };
+    const before = (await c.query(`SELECT COALESCE(SUM(hens_sold),0)::bigint AS n FROM core_group_openings
+      WHERE farm_id=$1 AND batch_id=$2 AND voided_at IS NULL`, [farmId, group.id])).rows[0].n;
+    const hensSold = sold.hens + before;
     const eggs = (await c.query(`SELECT m.grade,SUM(m.eggs)::bigint AS eggs FROM core_egg_moves m
       JOIN core_documents d ON d.farm_id=m.farm_id AND d.doc_id=m.doc_id AND d.voided_at IS NULL
       WHERE m.farm_id=$1 AND m.batch_id=$2 AND d.kind='egg_collection' GROUP BY m.grade`, [farmId, group.id])).rows;
     const collected = eggs.reduce((sum, e) => sum + e.eggs, 0);
-    return { ...result, initialBirds: group.initial_birds, hensSold: sold.hens,
-      hensLeft: group.initial_birds - totals.deaths - sold.hens,
+    return { ...result, initialBirds: group.initial_birds, hensSold,
+      hensLeft: group.initial_birds - totals.deaths - hensSold,
       eggs: Object.fromEntries(eggs.map(e => [e.grade, e.eggs])), eggsCollected: collected,
       feedPerDozen: feedPerDozen(totals.feedBagsMilli, collected) };
   }

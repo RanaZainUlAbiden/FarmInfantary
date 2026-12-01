@@ -38,6 +38,18 @@ export async function createBackup({connectionString,outputDir,encryptionKey,pgD
   return {path:target,sha256:digest.digest('hex'),bytes:(await fs.stat(target)).size};
  }catch(error){child.kill();out.destroy();await fs.unlink(partial).catch(()=>{});throw error;}
 }
+/**
+ * The archive carries no permissions (--no-acl), and PostgreSQL lets everyone run
+ * a new function by default. That would give EVERY login on the server the
+ * functions that run with the owner's rights, including deleting a business. So
+ * that default is taken away again, as the migrations do, and checked.
+ */
+async function lockPrivilegedFunctions(pool){
+ const definer="FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.prosecdef AND n.nspname!~'^pg_' AND n.nspname<>'information_schema'";
+ for(const {name} of (await pool.query('SELECT p.oid::regprocedure::text AS name '+definer)).rows)await pool.query('REVOKE ALL ON FUNCTION '+name+' FROM PUBLIC');
+ const open=await pool.query('SELECT 1 '+definer+" AND (p.proacl IS NULL OR EXISTS(SELECT 1 FROM aclexplode(p.proacl) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE'))");
+ if(open.rowCount)throw new Error('Restored privileged functions are still open to every login. Do not use this database.');
+}
 export async function restoreBackup({connectionString,path,encryptionKey,pgRestore='pg_restore',schema='public'}) {
  const target=clientEnv(connectionString);if(['postgres','template0','template1'].includes(target.PGDATABASE))throw new Error('Restore requires a dedicated new empty database.');
  if(!/^[a-z][a-z0-9_]{0,62}$/.test(schema))throw new Error('Invalid restore schema.');const secret=key(encryptionKey),pool=new Pool({connectionString,max:1});
@@ -55,7 +67,8 @@ export async function restoreBackup({connectionString,path,encryptionKey,pgResto
   await empty();const {child,done}=command(pgRestore,['--exit-on-error','--single-transaction','--no-owner','--no-acl','--dbname',clientEnv(connectionString).PGDATABASE,plain],connectionString);child.stdout.resume();await done;
   const exists=await pool.query('SELECT to_regclass($1) AS sessions,to_regclass($2) AS grants',[schema+'.auth_sessions',schema+'.auth_delete_grants']);
   if(exists.rows[0].sessions)await pool.query(`DELETE FROM "${schema}".auth_sessions`);if(exists.rows[0].grants)await pool.query(`DELETE FROM "${schema}".auth_delete_grants`);
-  return {success:true,sessionsRevoked:true};
+  await lockPrivilegedFunctions(pool);
+  return {success:true,sessionsRevoked:true,privilegedFunctionsLocked:true};
  }finally{await pool.end();if(directory){const actual=await fs.realpath(directory),base=await fs.realpath(tmpdir());if(dirname(actual)!==base||!basename(actual).startsWith('farminfantary-restore-'))throw new Error('Unsafe restore staging path');await fs.rm(actual,{recursive:true,force:true});}}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
