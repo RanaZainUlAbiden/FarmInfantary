@@ -1,5 +1,8 @@
 # Owner-only release candidate
 
+> **2026-12-01:** the release digest and reviewer variables described here were
+> removed. See [`V2_GO_LIVE.md`](V2_GO_LIVE.md).
+
 Current deployment target is Railway project **FarmInfantary (Talha Farm)**,
 with PostgreSQL 18 and a combined frontend/API service. The user authorized
 Codex to perform the final self-review (D17); references to an independent

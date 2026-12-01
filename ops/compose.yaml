@@ -35,8 +35,6 @@ services:
       DATABASE_URL: ${DATABASE_URL:?Set the private auth login URL using host db}
       RUNTIME_DATABASE_URL: ${RUNTIME_DATABASE_URL:?Set the separate business login URL using host db}
       SESSION_SECRET: ${SESSION_SECRET:?Set a random session secret}
-      REVIEWED_RELEASE_SHA: ${REVIEWED_RELEASE_SHA:?Independent review of the release digest is required}
-      SECURITY_REVIEWER: ${SECURITY_REVIEWER:?Name the independent reviewer}
       DATABASE_SCHEMA: public
       TRUST_PROXY: 172.30.0.10
       PG_POOL_MAX: "8"

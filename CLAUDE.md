@@ -58,6 +58,8 @@ search them, never read them whole.
 - Run `npm run verify`, the server tests and the build before finishing anything
   that touches SQL, schema, permissions or money.
 - `server/src/core/`, `server/src/auth/` and the migrations are security-critical.
-- `server/src/release.js` gates production on a recorded review of the exact
-  files. Never invent that approval.
+- `server/src/release.js` checks fixed production settings only. Do not add a
+  setting that must change with each release (the user removed that).
+- A push to `main` deploys to the live app, and the deploy applies new database
+  changes. Test a migration on a disposable database before pushing it.
 - Never invent a number, total or date in docs. If it isn't measured, say so.

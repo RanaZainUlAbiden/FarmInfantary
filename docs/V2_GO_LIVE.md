@@ -1,6 +1,6 @@
 # Go-live checklist for 2.0
 
-**Nothing here has been done on the live service.** Do the steps in order. Stop at
+Do the steps in order. Stop at
 any step that fails. The person who runs these steps must not paste passwords,
 keys or client figures into chats, tickets or Git.
 
@@ -28,19 +28,15 @@ keys or client figures into chats, tickets or Git.
 Also settle the items in "Before launch" in [`V2_PHASE7.md`](V2_PHASE7.md), and
 the open client questions in [`V2_DECISIONS.md`](V2_DECISIONS.md).
 
-## 2. Review the exact release
+## 2. Check the exact release
 
-1. Run `npm run verify`, `npm --prefix server test` and `npm run build` on the
-   commit that will be released, against a disposable local database.
-2. Run `npm run release:info` to get the digest of the exact files.
-3. The reviewer reviews that commit. Only then set `REVIEWED_RELEASE_SHA` and
-   `SECURITY_REVIEWER` to the true digest and reviewer. **Never fill these in just
-   to make a deployment start.** Any later change to a covered file needs a new
-   review.
-4. Keep `AUTH_MODE=session`. `RELEASE_PROFILE` is still `owner-only`; see the
-   note about that name in the phase 7 notes.
+Run `npm run verify`, `npm --prefix server test` and `npm run build` on the commit
+that will be released, against a disposable local database.
 
-Setting these values lets the next deployment start, so do it only at step 6.
+On 2026-12-01 the user removed the old rule that production needed a recorded
+review of the exact files, because the variable had to be edited after every
+change. So **a push to `main` goes live without any recorded review.** Have the
+security-critical changes reviewed before pushing them.
 
 ## 3. Back up, and keep a copy elsewhere
 
@@ -64,22 +60,21 @@ Setting these values lets the next deployment start, so do it only at step 6.
 
 ## 5. Upgrade the live database
 
-1. Record the current change number from
-   `farminfantary_meta.schema_migrations`. The runbook says changes up to 007 were
-   applied by the setup job. What has been applied since was not checked.
-2. Run `npm run db:migrate` once, from a separate private operator job with a
-   temporary `MIGRATION_DATABASE_URL`. Never give that address to the web app.
-3. The existing app logins receive their new permissions automatically. This was
-   rehearsed from change 14 with logins made by the old code, not on the live
-   database.
-4. Remove the temporary job and its variables.
+The deploy does this itself (`scripts/ops/deploy-database.mjs`) when the web
+service has `MIGRATION_DATABASE_URL`, set to the database owner's address (on
+Railway, a reference to the Postgres service's `DATABASE_URL`). The address is
+removed from the settings the app and web server receive, but it is a variable of
+the service, so anyone who can see its variables or open its console can read it.
+
+All new changes are applied in one transaction. If one fails, none are kept and
+the new version does not start. The existing app logins receive their new
+permissions automatically. This was rehearsed from change 14 with logins made by
+the old code.
 
 ## 6. Release
 
-1. Set the reviewed values from step 2.
-2. Deploy the reviewed commit. If it was already pushed, redeploy it.
-3. `/api/ready` must answer. If the app refuses to start, read the reason. Do not
-   weaken a check.
+Push to `main`. `/api/ready` must answer. If the app refuses to start, the log
+names the reason. Do not weaken a check.
 
 ## 7. Check the live app
 

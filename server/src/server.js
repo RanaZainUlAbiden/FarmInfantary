@@ -22,7 +22,7 @@ import { registerAdminRoutes } from './admin/routes.js';
 import { registerOwnerData } from './routes/owner-data.js';
 import { registerCoreRoutes } from './core/routes.js';
 import { attestAuthRole } from '../../db/auth-role.mjs';
-import { productionApproved } from './release.js';
+import { checkProductionSettings } from './release.js';
 import { isIP } from 'node:net';
 
 const require = createRequire(import.meta.url);
@@ -44,8 +44,8 @@ export function loadEnv(root = ROOT, env = process.env) {
  * @returns {Promise<{ app: import('fastify').FastifyInstance, pool: any, session: any }>}
  */
 export async function buildServer({ env = process.env, logger = false, pool: suppliedPool, runtimePool: suppliedRuntimePool, authOptions } = {}) {
-  // Production remains fail-closed until this exact release has been reviewed.
-  const production = productionApproved(env);
+  // Production refuses to start with unsafe settings, and says which one.
+  const production = checkProductionSettings(env);
   if ((env.AUTH_MODE ?? 'session') !== 'session') {
     throw new Error('AUTH_MODE must be session. The development sign-in stub and the SQL endpoint have been removed.');
   }

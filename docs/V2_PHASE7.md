@@ -85,7 +85,7 @@ These need a decision or a check. None was changed.
 | 4 | `npm audit` for the server flags `cross-spawn` 7.0.6 as critical (a Windows command problem). It comes with the password library and is used only while installing, with a fixed command. The app does not load it. The offered fix, 7.1.2, was published on 2026-11-29, three days before this check, so it was not taken. | Look again before the release review. |
 | 5 | The restricted database login can still read and change every old table, though 2.0 only needs farms, flocks and batches among them. | Narrow it in a later change. |
 | 6 | The platform admin can permanently delete a business with its money records. | Confirm this is wanted. |
-| 7 | The release setting is still named `owner-only`, but staff can use what the owner grants. | The reviewer must review staff access too; rename later. |
+| 7 | The release review variables were removed at the user's request on 2026-12-01, so a push to `main` goes live without a recorded review. | Review security changes before pushing. |
 | 8 | Backups stay with the hosting provider unless someone copies them away. | Name who copies them, and how often. |
 | 9 | The old platform-admin permission routes remain. 2.0 does not use their grants. | Remove in a later change. |
 

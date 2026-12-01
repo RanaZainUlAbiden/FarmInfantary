@@ -2,7 +2,10 @@
 
 > **2.0:** before releasing version 2.0, follow [`V2_GO_LIVE.md`](V2_GO_LIVE.md). It
 > upgrades the database, after which the old app will not start again. This page
-> otherwise records the earlier release.
+> otherwise records the earlier release. The review digest, `SECURITY_REVIEWER` and
+> `RELEASE_PROFILE` described below are no longer used (2026-12-01). The current
+> app is the **Talha Farm** project, at `farm.devinfantary.com`; the project and
+> address below are old.
 
 Latest screen repair: main commit `dd8c004` automatically deployed successfully
 as `294e415b-bd9d-4a51-aa2d-f374e2661817`. Current reviewed source digest is
