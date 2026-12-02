@@ -3,7 +3,9 @@ import {sameOriginRequest} from '../auth/config.js';
 import {sameSessionContext} from '../auth/context.js';
 import {normalizeUsername} from '../auth/store.js';
 import {validNewPassword,hashPassword} from '../auth/password.js';
+import {FRESH_HOURS} from './platform.js';
 const bad=message=>{throw new AdminError(400,message);};
+const bad409=message=>{throw new AdminError(409,message);};
 const id=value=>{const n=Number(value);if(!/^[1-9][0-9]*$/.test(String(value))||!Number.isSafeInteger(n))bad('Use a valid identifier.');return n;};
 function body(value,keys) {
  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!keys.includes(k)))bad('Invalid administration request.');return value;
@@ -12,8 +14,9 @@ const status=v=>{if(!['active','suspended'].includes(v))bad('Choose active or su
 const name=v=>{if(typeof v!=='string'||v.trim().length<1||v.trim().length>100||/[\x00-\x1f]/.test(v))bad('Enter a farm name of 1 to 100 characters.');return v.trim();};
 const type=v=>{if(!['broiler_distribution','layer_distribution','all'].includes(v))bad('Choose Broiler + Distribution, Layers + Distribution, or all three modules.');return v;};
 function userInput(value,extra=[]) {const b=body(value,['username','password',...extra]),username=normalizeUsername(b.username);if(!username||!validNewPassword(b.password))bad('Use a valid username and a password of 1 to 128 characters.');return {...b,username};}
-export function registerAdminRoutes(app,{pool,session,onRevokeUser}) {
- const store=createAdminStore(pool,{onRevokeUser});
+export function registerAdminRoutes(app,{pool,session,onRevokeUser,platform,probes}) {
+ // A business can only be erased while a recent passed backup is on record.
+ const store=createAdminStore(pool,{onRevokeUser,beforeDelete:async c=>{if(!await platform.hasRecentBackup(c))bad409('No passed backup from the last '+FRESH_HOURS+' hours is on record. Run a backup first, then delete.');}});
  const scope=roles=>({bodyLimit:16384,preHandler:async(req,reply)=>{
   reply.header('Cache-Control','no-store');
   if(!sameOriginRequest(req,session.config,req.method!=='GET'))return reply.code(403).send({success:false,error:'Request origin is not allowed.'});
@@ -74,6 +77,44 @@ export function registerAdminRoutes(app,{pool,session,onRevokeUser}) {
   if(new Set(b.grants.map(g=>g.key)).size!==b.grants.length)bad('Duplicate permission key.');
   return {success:true,...await store.setPermissions(req.adminActor,id(req.params.userId),{expectedVersion:id(b.expectedVersion),grants:b.grants})};
  });
- app.get('/api/admin/audit',root,async req=>{const p=page(req);return {success:true,events:await store.audit(req.adminActor,p.before,p.limit)};});
+ // ── The platform: what is running, backups, sign-ins, upgrade controls ──
+ const optionalId=value=>value===undefined?null:id(value);
+ const text=value=>value===undefined?null:String(value);
+ app.get('/api/admin/audit',root,async req=>{
+  const p=page(req);
+  return {success:true,events:await platform.audit(req.adminActor,{before:p.before,limit:p.limit,farmId:optionalId(req.query.farmId),actorId:optionalId(req.query.actorId),
+   action:text(req.query.action),from:text(req.query.from),to:text(req.query.to)}),actions:platform.auditActions};
+ });
+ app.get('/api/admin/status',root,async req=>({success:true,status:await platform.status(req.adminActor,probes),maintenance:await platform.state()}));
+ app.get('/api/admin/backups',root,async req=>({success:true,...await platform.backups(req.adminActor)}));
+ app.post('/api/admin/backup-token',root,async req=>{body(req.body,[]);return {success:true,...await platform.createBackupToken(req.adminActor)};});
+ app.post('/api/admin/backup-token/revoke',root,async req=>{body(req.body,[]);return {success:true,...await platform.revokeBackupToken(req.adminActor)};});
+ app.get('/api/admin/security',root,async req=>({success:true,...await platform.security(req.adminActor,req.query.hours===undefined?24:Number(req.query.hours))}));
+ app.put('/api/admin/maintenance',root,async req=>{const b=body(req.body,['notice','pauseEntries']);return {success:true,...await platform.setMaintenance(req.adminActor,{notice:b.notice,pauseEntries:b.pauseEntries})};});
+ app.post('/api/admin/sign-out',root,async req=>{const b=body(req.body,['farmId']);return {success:true,...await platform.signOut(req.adminActor,b.farmId===undefined||b.farmId===null?null:id(b.farmId))};});
+
+ // ── From the backup tool. Not a person: the token is the only identity, it can do
+ // nothing but add one backup result, and a wrong one is refused and counted. ──
+ const report={bodyLimit:1024,errorHandler:(error,req,reply)=>{
+  if(error instanceof AdminError)return reply.code(error.status).send({success:false,error:error.message});
+  if(error.statusCode>=400&&error.statusCode<500)return reply.code(error.statusCode).send({success:false,error:'Invalid backup report.'});
+  req.log.error({code:error.code??'BACKUP_REPORT_ERROR'},'Backup report failed');return reply.code(503).send({success:false,error:'Backup reports are temporarily unavailable.'});
+ }};
+ const count=(v,max)=>v===null||v===undefined?null:Number.isSafeInteger(v)&&v>=0&&v<=max?v:bad('Invalid backup report.');
+ app.post('/api/platform/backup-report',report,async(req,reply)=>{
+  reply.header('Cache-Control','no-store');
+  if(!await session.store.throttle(req.ip,'backup-report','backup-report',{windowSeconds:3600,ipAttempts:120,userAttempts:120}))return reply.code(429).send({success:false,error:'Too many requests.'});
+  const match=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'');
+  if(!match)return reply.code(401).send({success:false,error:'A backup token is required.'});
+  const b=body(req.body,['ok','startedAt','bytes','tables','rows','errorCode']);
+  if(typeof b.ok!=='boolean')bad('Invalid backup report.');
+  const nowSeconds=Math.floor(Date.now()/1000);
+  const startedAt=b.startedAt===undefined||b.startedAt===null?null:Number.isSafeInteger(b.startedAt)&&b.startedAt>nowSeconds-3*86400&&b.startedAt<nowSeconds+300?b.startedAt:bad('Invalid backup report.');
+  const errorCode=b.errorCode===undefined||b.errorCode===null?null:/^[a-z0-9_]{1,40}$/.test(b.errorCode)?b.errorCode:bad('Invalid backup report.');
+  if(!b.ok&&!errorCode)bad('Invalid backup report.');
+  const ok=await platform.recordBackupReport(match[1],{ok:b.ok,startedAt,bytes:count(b.bytes,1e15),tables:count(b.tables,100000),rows:count(b.rows,1e15),errorCode:b.ok?null:errorCode});
+  if(!ok)return reply.code(401).send({success:false,error:'That backup token is not valid.'});
+  return {success:true};
+ });
  return store;
 }

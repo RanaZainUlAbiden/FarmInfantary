@@ -183,6 +183,7 @@ export const URDU: Record<string, string> = {
   'Sign out': 'سائن آؤٹ',
   'Loading': 'لوڈ ہو رہا ہے',
   'Try again': 'دوبارہ کوشش کریں',
+  'Entries are paused for now. You can still look at your records.': 'فی الحال اندراج روکا گیا ہے۔ آپ اپنا ریکارڈ دیکھ سکتے ہیں۔',
   'You have no access yet. Ask the owner to give you permissions': 'ابھی آپ کو رسائی نہیں۔ مالک سے اجازت لیں',
   'Accounts': 'کھاتے',
   'Money': 'رقم',

@@ -15,7 +15,7 @@ export const TENANT_TABLES = Object.freeze([
   'suppliers','vaccinations',
 ]);
 export const BUSINESS_TABLES = Object.freeze(TENANT_TABLES.filter(name => name !== 'farms'));
-export const EXCLUDED_TABLES = Object.freeze(['core_permissions','activation','users','auth_sessions','auth_login_limits','permission_catalogue','user_permissions','audit_events','farm_security','auth_delete_grants']);
+export const EXCLUDED_TABLES = Object.freeze(['core_permissions','activation','users','auth_sessions','auth_login_limits','permission_catalogue','user_permissions','audit_events','farm_security','auth_delete_grants','auth_events','platform_backup_reports','platform_tokens','platform_state','platform_deploys']);
 export const FARM_READ_COLUMNS = Object.freeze(['farm_id','farm_name','business_type','created_at','status']);
 // 2.0 tables. NEVER add them to TENANT_TABLES: that list is what the old raw SQL
 // endpoint can reach. The runtime login gets SELECT and INSERT, UPDATE on the

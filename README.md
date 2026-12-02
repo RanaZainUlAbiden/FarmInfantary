@@ -11,6 +11,7 @@ removed; it is in Git history up to commit `750b8fd`.
 |------|-----|
 | [Product brief](docs/web-app-brief.md) | What the app must do |
 | [Decisions and plan](docs/V2_DECISIONS.md) | Phases, assumptions, open questions |
+| [Backups](docs/BACKUP.md) | Back up the live database and test it |
 | [Go-live checklist](docs/V2_GO_LIVE.md) | Steps for the live switch, and the way back |
 | [Phase 7 notes](docs/V2_PHASE7.md) | The latest work, security check and what is not done |
 | [Phase 6 notes](docs/V2_PHASE6.md) | Reports, ushr and printing |

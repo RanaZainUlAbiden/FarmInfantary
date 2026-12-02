@@ -86,7 +86,7 @@ These need a decision or a check. None was changed.
 | 5 | The restricted database login can still read and change every old table, though 2.0 only needs farms, flocks and batches among them. | Narrow it in a later change. |
 | 6 | The platform admin can permanently delete a business with its money records. | Confirm this is wanted. |
 | 7 | The release review variables were removed at the user's request on 2026-12-01, so a push to `main` goes live without a recorded review. | Review security changes before pushing. |
-| 8 | Backups stay with the hosting provider unless someone copies them away. | Name who copies them, and how often. |
+| 8 | Railway showed no backups for the live database. A tool for tested backups to the operator's computer was added: [`BACKUP.md`](BACKUP.md). It does nothing until set up. | Set it up and keep a second copy. |
 | 9 | The old platform-admin permission routes remain. 2.0 does not use their grants. | Remove in a later change. |
 
 ## Not done

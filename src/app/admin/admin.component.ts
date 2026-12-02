@@ -14,9 +14,9 @@ export class AdminComponent implements OnInit,OnDestroy {
  businessBundles=BUSINESS_BUNDLES;businessBundleLabel=businessBundleLabel;
  currentPassword='';newDeleteCode='';deleteConfigured=false;
  constructor(public auth:AuthService,private api:AdminApi,private cdr:ChangeDetectorRef,private host:ElementRef<HTMLElement>){}
- ngOnDestroy(){this.destroyed=true;this.ownerPassword=this.staffPassword=this.replacementPassword=this.currentPassword=this.newDeleteCode='';}
+ ngOnDestroy(){this.destroyed=true;this.newToken='';this.ownerPassword=this.staffPassword=this.replacementPassword=this.currentPassword=this.newDeleteCode='';}
  render(){if(!this.destroyed)this.cdr.detectChanges();}
- async ngOnInit(){this.root=this.auth.getCurrentUser()?.role==='super_admin';await this.refresh();}
+ async ngOnInit(){this.root=this.auth.getCurrentUser()?.role==='super_admin';if(this.root)this.view='overview';await this.refresh();if(this.root)await this.tab('overview');}
  private async read(path:string){const r=await this.api.request('GET',path);if(!r.success)throw new Error(r.error);return r;}
  async task(work:()=>Promise<void>,success='') {
   if(this.busy)return;this.busy=true;this.error='';this.message='';this.render();
@@ -30,7 +30,25 @@ export class AdminComponent implements OnInit,OnDestroy {
    if(this.selected)await this.loadFarm((await this.read('/api/admin/farms/'+this.selected.farm_id)).farm);
   }else{const r=await this.read('/api/account/staff');this.selected=r.farm;this.users=r.users;this.userMore=r.users.length===50;this.deleteConfigured=(await this.read('/api/account/delete-code')).configured;}
  });}
- async tab(value:string){if(this.busy)return;this.view=value;this.render();if(value==='audit')await this.task(async()=>{this.events=(await this.read('/api/admin/audit')).events;this.auditMore=this.events.length===50;});}
+ // ── Platform: what is running, backups, sign-ins, filtered history, upgrade controls ──
+ status:any=null;maintenance:any={notice:'',pauseEntries:false};backups:any=null;security:any=null;securityHours=24;
+ auditActions:string[]=[];filter={action:'',farmId:'',from:'',to:''};newToken='';noticeDraft='';pauseDraft=false;signOutFarm='';
+ /** What the person sees for each backup state. */
+ backupText(level:string){return ({none:'No backup has been reported yet.',ok:'Backups are running.',stale:'The last backup is getting old.',failing:'The last backup failed.'} as any)[level]||'';}
+ hours(v:number|null){return v===null||v===undefined?'never':v<1?'less than an hour ago':v+' hour'+(v===1?'':'s')+' ago';}
+ private auditQuery(before?:number){const q=new URLSearchParams();for(const [k,v] of Object.entries(this.filter))if(v)q.set(k,String(v));if(before)q.set('before',String(before));const s=q.toString();return '/api/admin/audit'+(s?'?'+s:'');}
+ async loadAudit(){await this.task(async()=>{const r=await this.read(this.auditQuery());this.events=r.events;this.auditActions=r.actions??[];this.auditMore=this.events.length===50;});}
+ async tab(value:string){if(this.busy)return;this.view=value;this.newToken='';this.render();
+  if(value==='audit')await this.loadAudit();
+  if(value==='overview')await this.task(async()=>{const s=await this.read('/api/admin/status');this.status=s.status;this.maintenance=s.maintenance;this.backups=await this.read('/api/admin/backups');this.security=await this.read('/api/admin/security?hours='+this.securityHours);});
+  if(value==='controls')await this.task(async()=>{const s=await this.read('/api/admin/status');this.maintenance=s.maintenance;this.noticeDraft=s.maintenance.notice;this.pauseDraft=s.maintenance.pauseEntries;this.backups=await this.read('/api/admin/backups');});}
+ async saveMaintenance(){if(this.noticeDraft.length>300){this.error='Keep the message to 300 characters.';return;}
+  await this.task(async()=>{const r=await this.mutation('PUT','/api/admin/maintenance',{notice:this.noticeDraft,pauseEntries:this.pauseDraft});this.maintenance=r.maintenance??{notice:this.noticeDraft,pauseEntries:this.pauseDraft};},this.pauseDraft?'Saved. Entries are paused for everyone.':'Saved.');}
+ async forceSignOut(){const all=!this.signOutFarm;if(!all&&!/^[0-9]+$/.test(this.signOutFarm)){this.error='Pick a business, or leave it empty to sign everyone out.';return;}
+  if(all&&!window.confirm('Sign out everyone except you?'))return;
+  await this.task(async()=>{const r=await this.mutation('POST','/api/admin/sign-out',all?{}:{farmId:Number(this.signOutFarm)});this.message=r.users+' people were signed out.';},'');}
+ async makeToken(){await this.task(async()=>{this.newToken=(await this.mutation('POST','/api/admin/backup-token',{})).token;this.backups=await this.read('/api/admin/backups');},'New backup key created. Copy it now. It is shown only once.');}
+ async revokeToken(){await this.task(async()=>{await this.mutation('POST','/api/admin/backup-token/revoke',{});this.newToken='';this.backups=await this.read('/api/admin/backups');},'The backup key was turned off.');}
  private async loadFarm(f:any){this.deleteConfirm='';this.selected={...f};this.draft={farmName:f.farm_name,businessType:businessBundle(f.business_type),status:f.status,seatLimit:f.staff_seat_limit,allowStaffCreation:f.can_admin_add_staff===1,expectedVersion:f.admin_version};
   this.selectedUser=null;this.users=(await this.read(`/api/admin/farms/${f.farm_id}/users`)).users;this.userMore=this.users.length===50;}
  async selectFarm(f:any){await this.task(()=>this.loadFarm(f));this.focus('farm-editor-title');}
@@ -71,7 +89,7 @@ export class AdminComponent implements OnInit,OnDestroy {
  async more(kind:string){await this.task(async()=>{
   if(kind==='farms'){const r=await this.read('/api/admin/farms?before='+this.farms.at(-1).farm_id);this.farms.push(...r.farms);this.farmMore=r.farms.length===50;}
   if(kind==='users'){const r=await this.read((this.root?`/api/admin/farms/${this.selected.farm_id}/users`:'/api/account/staff')+'?before='+this.users.at(-1).user_id);this.users.push(...r.users);this.userMore=r.users.length===50;}
-  if(kind==='audit'){const r=await this.read('/api/admin/audit?before='+this.events.at(-1).event_id);this.events.push(...r.events);this.auditMore=r.events.length===50;}
+  if(kind==='audit'){const r=await this.read(this.auditQuery(this.events.at(-1).event_id));this.events.push(...r.events);this.auditMore=r.events.length===50;}
  });}
  async logout(){await this.auth.logout();}
  async configureDeleteCode(){if(!this.validate([['security-password',!!this.currentPassword,'Enter your current account password.'],['security-delete-code',[...this.newDeleteCode].length>=8&&[...this.newDeleteCode].length<=128,'Use a delete code of 8 to 128 characters.']]))return;

@@ -26,6 +26,14 @@ try{
  await check('running it again, as every restart does, changes nothing',async()=>{
   await prepareDatabase(settings,log);assert.equal(await version(),latest);assert.match(lines.at(-1),/already at change/);
  });
+ await check('each new release is noted once for the administrator, with no secret',async()=>{
+  const rows=async()=>(await db.query('SELECT commit_sha,db_version,applied FROM platform_deploys ORDER BY deploy_id')).rows;
+  assert.equal((await rows()).length,1,'the first run noted the changes');assert.equal((await rows())[0].db_version,latest);
+  const release={...settings,RAILWAY_GIT_COMMIT_SHA:'abcdef1234567890abcdef1234567890abcdef12'};
+  await prepareDatabase(release,log);await prepareDatabase(release,log);
+  assert.deepEqual((await rows()).map(r=>r.commit_sha),[null,'abcdef1'],'a restart of the same release adds nothing');
+  assert.ok(!JSON.stringify(await rows()).includes('auth-address'));
+ });
  await check('two copies starting together are safe',async()=>{
   await Promise.all([prepareDatabase(settings,log),prepareDatabase(settings,log)]);assert.equal(await version(),latest);
  });

@@ -22,7 +22,7 @@ import { CoreError, fail, fields, id, text, businessDate, businessToday } from '
 const ACCOUNT_KINDS = ['customer', 'supplier', 'broker', 'worker', 'other', 'loan'];
 const PAGE = 50;
 
-export function registerCoreRoutes(app, { session, runtime, pool }) {
+export function registerCoreRoutes(app, { session, runtime, pool, platform }) {
   app.decorateRequest('coreActor', null);
   app.decorateRequest('coreCan', null);
 
@@ -93,14 +93,21 @@ export function registerCoreRoutes(app, { session, runtime, pool }) {
       client.release();
     }
   }
-  const write = (req, needs, work) => { need(req, ...needs); return tx(req, { write: true, needs }, work); };
+  const write = async (req, needs, work) => {
+    need(req, ...needs);
+    // The platform administrator can pause all entries while the system is upgraded.
+    if ((await platform.state()).pauseEntries) fail(503, 'Entries are paused for maintenance. Try again shortly.');
+    return tx(req, { write: true, needs }, work);
+  };
   const read = (req, work) => tx(req, {}, work);
 
   const beforeId = req => req.query.before === undefined ? null : id(req.query.before, 'page');
 
-  app.get('/api/company/me', scope, async req => ({
-    success: true, today: businessToday(), permissions: PERMISSIONS.filter(p => req.coreCan.has(p)),
-  }));
+  app.get('/api/company/me', scope, async req => {
+    const maintenance = await platform.state();
+    return { success: true, today: businessToday(), permissions: PERMISSIONS.filter(p => req.coreCan.has(p)),
+      notice: maintenance.notice, paused: maintenance.pauseEntries };
+  });
 
   // ── Bank accounts ────────────────────────────────────────
   app.get('/api/company/bank-accounts', scope, req => {

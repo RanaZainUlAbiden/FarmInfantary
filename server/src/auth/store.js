@@ -10,6 +10,7 @@ const actorFrom = r => ({ userId: r.user_id, username: r.username, role: r.role,
   ...(r.token_hash ? { sessionKey: r.token_hash } : {}),
   farm: r.farm_id == null ? null : { farm_id: r.farm_id, farm_name: r.farm_name, business_type: r.business_type },
 });
+const EVENT_DAYS = 90;
 export function createAuthStore(pool, config, {
   clock = () => Date.now(), onRevokeSession = async () => {}, onRevokeUser = async () => {},
 } = {}) {
@@ -21,6 +22,7 @@ export function createAuthStore(pool, config, {
     nextCleanup = at + 60;
     await pool.query('DELETE FROM auth_sessions WHERE expires_at <= $1 OR last_seen_at <= $2', [at, at-config.idleSeconds]);
     await pool.query('DELETE FROM auth_login_limits WHERE window_started_at <= $1', [at-config.loginWindowSeconds]);
+    await pool.query('DELETE FROM auth_events WHERE at <= $1', [at-EVENT_DAYS*86400]);
   }
   // SQL-endpoint limiting is per-process memory: it runs on every query, and a
   // DB write per query (two serialized upserts on the same hot rows) made every
@@ -72,6 +74,9 @@ export function createAuthStore(pool, config, {
       if (previousToken) await client.query('DELETE FROM auth_sessions WHERE token_hash=$1', [digest('session',previousToken)]);
       await client.query(`INSERT INTO auth_sessions(token_hash,user_id,auth_version,created_at,last_seen_at,expires_at)
         VALUES($1,$2,$3,$4,$4,$5)`, [digest('session',token),user.user_id,user.auth_version,at,at+config.lifetimeSeconds]);
+      // When someone last signed in, for the platform administrator. It is not an identity field, so nobody is signed out by it.
+      await client.query('UPDATE users SET last_sign_in_at=$2 WHERE user_id=$1', [user.user_id, at]);
+      await client.query("INSERT INTO auth_events(at,kind,user_id,farm_id) VALUES($1,'sign_in',$2,$3)", [at, user.user_id, r.rows[0].farm_id]);
       await client.query('COMMIT');
       issued = { token, actor: actorFrom(r.rows[0]) };
     } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
@@ -115,5 +120,10 @@ export function createAuthStore(pool, config, {
     await onRevokeUser(user.userId);
     return true;
   }
-  return { throttle, findUser, issue, resolveToken, revoke, changePassword };
+  /** A sign-in event for the platform administrator. It never stops or slows a sign-in. */
+  async function record(kind, userId = null, farmId = null) {
+    try { await pool.query('INSERT INTO auth_events(at,kind,user_id,farm_id) VALUES($1,$2,$3,$4)', [now(), kind, userId, farmId]); }
+    catch { /* a missing event must never refuse a sign-in */ }
+  }
+  return { throttle, findUser, issue, resolveToken, revoke, changePassword, record };
 }

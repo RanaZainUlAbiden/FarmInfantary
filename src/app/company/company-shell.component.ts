@@ -30,6 +30,9 @@ import { CompanyApi } from './company-api';
           <a [routerLink]="tab.path" routerLinkActive="on">{{ tab.label }}</a>
         }
       </nav>
+      @if (api.notice || api.paused) {
+        <p class="co-notice" role="status">{{ api.notice }} @if (api.paused) { <strong>Entries are paused for now. You can still look at your records.</strong> }</p>
+      }
       <main class="co-main">
         @if (loading) { <p>Loading...</p> }
         @else if (problem) {
@@ -47,7 +50,7 @@ export class CompanyShellComponent implements OnInit, OnDestroy {
   private stopTables: (() => void) | null = null;
   auth = inject(AuthService);
   language = inject(LanguageService);
-  private api = inject(CompanyApi);
+  api = inject(CompanyApi);
   private router = inject(Router);
   private changes = inject(ChangeDetectorRef);
   loading = true;

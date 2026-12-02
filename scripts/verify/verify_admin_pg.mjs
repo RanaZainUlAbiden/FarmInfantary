@@ -193,6 +193,13 @@ try {
   const other=globalThis.__otherFarm,beforeOther=(await tenantRows(other)).n,ownerIds=(await q('SELECT user_id FROM users WHERE farm_id=$1',[seatFarm])).rows.map(r=>r.user_id);
   assert.equal(ownerIds.length,3);assert.ok((await q('SELECT count(*)::int AS n FROM auth_sessions WHERE user_id=ANY($1)',[ownerIds])).rows[0].n>=1);
   const meta=ok(await req('GET',`/api/admin/farms/${seatFarm}`)).farm;revoked.length=0;
+  // A business is only erased while a recent passed backup is on record.
+  await q('DELETE FROM auth_login_limits');
+  const refused=await req('POST',`/api/admin/farms/${seatFarm}/delete`,{confirmName:meta.farm_name,expectedVersion:meta.admin_version});
+  assert.equal(refused.statusCode,409);assert.match(refused.json().error,/backup/i);assert.equal((await tenantRows(seatFarm)).n>5,true);
+  await q("INSERT INTO platform_backup_reports(reported_at,ok,bytes,tables,rows_total) VALUES(EXTRACT(EPOCH FROM now())::bigint-3*86400,true,1,1,1)");
+  assert.equal((await req('POST',`/api/admin/farms/${seatFarm}/delete`,{confirmName:meta.farm_name,expectedVersion:meta.admin_version})).statusCode,409,'a backup from 3 days ago is too old');
+  await q("INSERT INTO platform_backup_reports(ok,bytes,tables,rows_total) VALUES(true,1,1,1)");
   const done=ok(await req('POST',`/api/admin/farms/${seatFarm}/delete`,{confirmName:'  '+meta.farm_name+' ',expectedVersion:meta.admin_version}));
   assert.equal(done.deleted,true);assert.equal(done.users,3);assert.ok(done.records>5);
   const left=await tenantRows(seatFarm);assert.deepEqual(left,{n:0,left:[]});

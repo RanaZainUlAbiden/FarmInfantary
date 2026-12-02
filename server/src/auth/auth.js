@@ -36,11 +36,11 @@ export async function createAuthentication(pool, env, options = {}) {
       const username = normalizeUsername(req.body?.username);
       const password = req.body?.password;
       if (!username || !validLoginPassword(password)) return fail(reply,400,'Enter a valid username and password.');
-      if (!await store.throttle(req.ip,username)) { reply.header('Retry-After',config.loginWindowSeconds); return fail(reply,429,'Too many login attempts. Try again later.'); }
+      if (!await store.throttle(req.ip,username)) { void store.record('sign_in_blocked'); reply.header('Retry-After',config.loginWindowSeconds); return fail(reply,429,'Too many login attempts. Try again later.'); }
       const result = await work(async()=>{
         const user = await store.findUser(username);
         const ok = await verifyPassword(user?.password_hash ?? dummy,password);
-        if (!ok || !user || user.status !== 'active' || (user.role !== 'super_admin' && user.farm_status !== 'active')) return null;
+        if (!ok || !user || user.status !== 'active' || (user.role !== 'super_admin' && user.farm_status !== 'active')) { void store.record('sign_in_failed', user?.user_id ?? null, user?.farm_id ?? null); return null; }
         return store.issue(user,token(req));
       });
       if (result.busy) return fail(reply,503,'Sign-in is busy. Try again shortly.');

@@ -11,6 +11,9 @@ export class CompanyApi {
   private http = inject(HttpClient);
   permissions = new Set<string>();
   today = '';
+  /** A message from the platform administrator, and whether entries are paused for an upgrade. */
+  notice = '';
+  paused = false;
 
   async request<T = any>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<T> {
     try {
@@ -28,6 +31,8 @@ export class CompanyApi {
     const me = await this.get('/me');
     this.permissions = new Set(me.permissions);
     this.today = me.today;
+    this.notice = typeof me.notice === 'string' ? me.notice : '';
+    this.paused = me.paused === true;
   }
   /** Only decides what to show. The server checks every action again. */
   can(...names: string[]) { return names.some(n => this.permissions.has(n)); }

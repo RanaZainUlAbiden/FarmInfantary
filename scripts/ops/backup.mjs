@@ -22,14 +22,15 @@ function command(bin,args,connectionString){
  child.stderr.resume();const done=new Promise((ok,no)=>{const timer=setTimeout(()=>{child.kill();no(new Error('PostgreSQL backup tool timed out.'));},20*60*1000);timer.unref();child.once('error',()=>{clearTimeout(timer);no(new Error('PostgreSQL backup tool could not start.'));});child.once('close',code=>{clearTimeout(timer);code===0?ok():no(new Error('PostgreSQL backup tool failed. Check tool version and operator privileges.'));});});
  return {child,done};
 }
-export async function createBackup({connectionString,outputDir,encryptionKey,pgDump='pg_dump',schema=null,retentionCount=7}) {
+export async function createBackup({connectionString,outputDir,encryptionKey,pgDump='pg_dump',schema=null,retentionCount=7,snapshot=null}) {
  clientEnv(connectionString);const secret=key(encryptionKey);if(!Number.isSafeInteger(retentionCount)||retentionCount<1||retentionCount>365)throw new Error('Retention must be 1 to 365 backup files.');
  if(schema&&!/^[a-z][a-z0-9_]{0,62}$/.test(schema))throw new Error('Invalid backup schema.');
+ if(snapshot&&!/^[0-9A-Fa-f-]{1,64}$/.test(snapshot))throw new Error('Invalid database snapshot.');
  await fs.mkdir(outputDir,{recursive:true,mode:0o700});const directory=await fs.realpath(outputDir);
  const name='farminfantary-'+new Date().toISOString().replace(/\D/g,'')+'-'+randomBytes(8).toString('hex')+'.fibak';
  const target=join(directory,name),partial=target+'.partial',iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',secret,iv,{authTagLength:16});cipher.setAAD(MAGIC);
  const out=createWriteStream(partial,{flags:'wx',mode:0o600});out.write(Buffer.concat([MAGIC,iv]));
- const {child,done}=command(pgDump,['--format=custom','--no-owner','--no-acl',...(schema?['--schema',schema]:[])],connectionString);
+ const {child,done}=command(pgDump,['--format=custom','--no-owner','--no-acl',...(schema?['--schema',schema]:[]),...(snapshot?['--snapshot='+snapshot]:[])],connectionString);
  try {
   await Promise.all([pipeline(child.stdout,cipher,out,{end:false}),done]);out.end(cipher.getAuthTag());await finished(out);await fs.rename(partial,target);
   const own=(await fs.readdir(directory,{withFileTypes:true})).filter(e=>e.isFile()&&pattern.test(e.name)).map(e=>e.name).sort().reverse();

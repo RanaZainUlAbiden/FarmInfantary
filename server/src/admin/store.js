@@ -2,7 +2,9 @@
 export class AdminError extends Error {constructor(status,message){super(message);this.status=status;}}
 const refuse=(status,message)=>{throw new AdminError(status,message);};
 const fields='user_id,username,farm_id,role,status,auth_version';
-export function createAdminStore(pool,{onRevokeUser=async()=>{}}={}) {
+/** Per business, for the platform administrator: who runs it and when anyone last signed in. No records. */
+const EXTRA="(SELECT count(*)::int FROM users o WHERE o.farm_id=f.farm_id AND o.role='farm_admin') AS owners,(SELECT max(o.last_sign_in_at) FROM users o WHERE o.farm_id=f.farm_id) AS last_sign_in_at";
+export function createAdminStore(pool,{onRevokeUser=async()=>{},beforeDelete=async()=>{}}={}) {
  const admin=actor=>{if(actor?.role!=='super_admin')refuse(403,'Platform administrator access is required.');};
  async function checkActor(c,actor,lock=false) {
   if(!actor||!['super_admin','farm_admin'].includes(actor.role))refuse(403,'Administrator access is required.');
@@ -38,12 +40,12 @@ export function createAdminStore(pool,{onRevokeUser=async()=>{}}={}) {
   for(const id of ids){await c.query('DELETE FROM auth_sessions WHERE user_id=$1',[id]);revoked.add(id);}
  }
  return {
-  async getFarm(actor,id){admin(actor);await checkActor(pool,actor);const f=(await pool.query('SELECT * FROM admin_farm_metadata($1)',[id])).rows[0];if(!f)refuse(404,'Farm not found.');return f;},
+  async getFarm(actor,id){admin(actor);await checkActor(pool,actor);const f=(await pool.query(`SELECT f.*,${EXTRA} FROM admin_farm_metadata($1) f`,[id])).rows[0];if(!f)refuse(404,'Farm not found.');return f;},
   async listFarms(actor,before=null,limit=50) {
    admin(actor);await checkActor(pool,actor);
    // Fresh farms and their first administrator are created atomically. Their
    // private user index supplies IDs; root metadata is read one scoped ID at a time.
-   return (await pool.query(`SELECT f.* FROM (SELECT DISTINCT farm_id FROM users WHERE farm_id IS NOT NULL
+   return (await pool.query(`SELECT f.*,${EXTRA} FROM (SELECT DISTINCT farm_id FROM users WHERE farm_id IS NOT NULL
     AND ($1::bigint IS NULL OR farm_id<$1) ORDER BY farm_id DESC LIMIT $2) ids
     CROSS JOIN LATERAL admin_farm_metadata(ids.farm_id) f ORDER BY f.farm_id DESC`,[before,limit])).rows;
   },
@@ -95,6 +97,7 @@ export function createAdminStore(pool,{onRevokeUser=async()=>{}}={}) {
     const f=await farm(c,id);
     if(f.admin_version!==expectedVersion)refuse(409,'Farm changed. Reload and try again.');
     if(typeof confirmName!=='string'||confirmName.trim()!==f.farm_name)refuse(400,'Type the farm name exactly to confirm deleting it.');
+    await beforeDelete(c);
     const userIds=(await c.query('SELECT user_id FROM users WHERE farm_id=$1',[id])).rows.map(r=>r.user_id);
     const rows=Number((await c.query('SELECT admin_delete_farm($1) AS removed',[id])).rows[0].removed);
     for(const uid of userIds)revoked.add(uid);

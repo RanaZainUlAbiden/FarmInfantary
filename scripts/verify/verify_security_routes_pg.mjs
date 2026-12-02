@@ -24,7 +24,9 @@ const check = async (label, fn) => { await fn(); passed++; console.log('  PASS  
 /** Public on purpose. Anything else must refuse a caller without a sign-in. */
 const PUBLIC = new Set(['GET /api/health', 'GET /api/ready', 'POST /api/auth/login', 'POST /api/auth/logout']);
 /** What a signed-in staff member with no access at all may still be answered. */
-const NO_ACCESS_MAY = new Set([...PUBLIC, 'GET /api/auth/me', 'GET /api/company/me', 'GET /api/company/overview']);
+/** From the backup tool: the token is the only identity, and it is not tied to a browser's origin. */
+const TOKEN = new Set(['POST /api/platform/backup-report']);
+const NO_ACCESS_MAY = new Set([...PUBLIC, ...TOKEN, 'GET /api/auth/me', 'GET /api/company/me', 'GET /api/company/overview']);
 
 /** The server's own route tree, as "METHOD /full/path". */
 function routesOf(tree) {
@@ -71,7 +73,7 @@ try {
     return r.headers['set-cookie'].split(';')[0];
   };
   const name = r => `${r.method} ${r.path}`;
-  /** Every table except sign-in bookkeeping, as one fingerprint. */
+  /** Every table except sign-in bookkeeping (events, last sign-in time), as one fingerprint. */
   const data = async () => {
     const tables = (await q('SELECT tablename FROM pg_tables WHERE schemaname=$1 ORDER BY 1', [f.schema])).rows;
     const out = [];
@@ -79,8 +81,8 @@ try {
     try {
       await client.query("SELECT set_config('app.farm_id','1',false)");
       for (const { tablename } of tables) {
-        if (['auth_sessions', 'auth_login_limits'].includes(tablename)) continue;
-        out.push(tablename + ':' + (await client.query(`SELECT md5(COALESCE(string_agg(row_to_json(t)::text,'|' ORDER BY row_to_json(t)::text),'')) AS h
+        if (['auth_sessions', 'auth_login_limits', 'auth_events'].includes(tablename)) continue;
+        out.push(tablename + ':' + (await client.query(`SELECT md5(COALESCE(string_agg((to_jsonb(t)-'last_sign_in_at')::text,'|' ORDER BY (to_jsonb(t)-'last_sign_in_at')::text),'')) AS h
           FROM "${tablename}" t`)).rows[0].h);
       }
       await client.query("SELECT set_config('app.farm_id','',false)");
@@ -108,7 +110,7 @@ try {
   const owner = await login('owner');
   await check('another website cannot change anything with the owner\'s sign-in', async () => {
     const wrong = [];
-    for (const route of routes.filter(r => r.method !== 'GET')) {
+    for (const route of routes.filter(r => r.method !== 'GET' && !TOKEN.has(name(r)))) {
       for (const headers of [{ origin: 'https://other.example' }, {}, { origin, 'sec-fetch-site': 'cross-site' }]) {
         const r = await send(route, owner, headers);
         if (r.statusCode !== 403) wrong.push(`${name(route)} -> ${r.statusCode}`);
@@ -116,7 +118,15 @@ try {
     }
     assert.deepEqual(wrong, []);
   });
-  await check('another website cannot read private pages with the owner\'s sign-in', async () => {
+  await check('the backup report route needs its token, whoever and from wherever it is called',async()=>{
+  for (const cookie of [null, owner]) for (const headers of [{}, { origin: 'https://other.example' }, { origin }]) {
+   const r = await send({ method: 'POST', path: '/api/platform/backup-report' }, cookie, headers);
+   assert.equal(r.statusCode, 401, r.body);
+  }
+  const wrong = await app.inject({ method: 'POST', url: '/api/platform/backup-report', payload: { ok: true }, headers: { authorization: 'Bearer ' + 'A'.repeat(43) } });
+  assert.equal(wrong.statusCode, 401);
+ });
+ await check('another website cannot read private pages with the owner\'s sign-in', async () => {
     const wrong = [];
     for (const route of routes.filter(r => r.method === 'GET' && !PUBLIC.has(name(r)))) {
       const r = await send(route, owner, { origin: 'https://other.example' });
