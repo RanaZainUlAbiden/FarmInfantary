@@ -114,7 +114,7 @@ try {
     assert.equal(ok(await asRoot('GET', '/backups')).level, 'failing');
     ok(await report(token, { ok: true, bytes: 1, tables: 1, rows: 1 }));
     assert.equal(ok(await asRoot('GET', '/backups')).level, 'ok');
-    await q("UPDATE platform_backup_reports SET reported_at=reported_at-40*3600");
+    await q("UPDATE platform_backup_reports SET reported_at=reported_at-41*3600");
     const stale = ok(await asRoot('GET', '/backups'));
     assert.deepEqual([stale.level, stale.hoursSinceLastPassed >= 40], ['stale', true]);
   });

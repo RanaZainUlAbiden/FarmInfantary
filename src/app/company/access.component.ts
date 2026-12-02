@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { AdminApi } from '../admin/admin-api.service';
 import { CompanyScreen } from './company-screen';
 import { MessagesComponent } from './messages.component';
+import { decryptBackup, encryptBackup, MIN_PASSWORD_LENGTH } from '../shared/utils/backup-crypto';
 
 const LABELS: Record<string, string> = {
   'accounts.view': 'See account balances and statements', 'accounts.manage': 'Add and edit accounts',
@@ -63,6 +64,29 @@ const LABELS: Record<string, string> = {
       <p class="co-note">Download a copy of this business's records. It is not a replacement for server backups.</p>
       <div class="co-row"><a href="/api/account/export" download>Export business data</a></div>
     </section>
+    <section class="co-card">
+      <h2>Backup to this device</h2>
+      <p class="co-note">Save a locked copy of all your business records on this device. Only your password opens it. We cannot open it for you, so keep the password safe.</p>
+      <div class="co-grid">
+        <label>Backup password<input type="password" [(ngModel)]="backupPassword" name="backupPassword" maxlength="128" autocomplete="new-password"></label>
+        <label>Type the password again<input type="password" [(ngModel)]="backupPasswordAgain" name="backupPasswordAgain" maxlength="128" autocomplete="new-password"></label>
+      </div>
+      <div class="co-row"><button type="button" class="co-primary" [disabled]="busy" (click)="downloadBackup()">Save backup</button></div>
+      <h3>Restore a backup</h3>
+      <p class="co-note">A backup can be restored only into a business with no records. Restoring never replaces or mixes with existing records.</p>
+      <div class="co-grid">
+        <label>Backup file<input type="file" accept=".json,.fibackup" (change)="pickFile($event)"></label>
+        <label>Backup password<input type="password" [(ngModel)]="restorePassword" name="restorePassword" maxlength="128" autocomplete="off"></label>
+      </div>
+      <div class="co-row"><button type="button" [disabled]="busy || !restoreText" (click)="openBackup()">Check the backup</button></div>
+      @if (restoreFile) {
+        <p class="co-ok">This backup was made {{ restoreFile.exportedAt }} and holds {{ restoreRows }} records.</p>
+        <div class="co-grid">
+          <label>Type RESTORE to confirm<input [(ngModel)]="restoreConfirm" name="restoreConfirm" autocomplete="off"></label>
+        </div>
+        <div class="co-row"><button type="button" class="co-primary" [disabled]="busy || restoreConfirm !== 'RESTORE'" (click)="restoreNow()">Restore now</button></div>
+      }
+    </section>
   `,
 })
 export class AccessComponent extends CompanyScreen implements OnInit {
@@ -74,6 +98,13 @@ export class AccessComponent extends CompanyScreen implements OnInit {
   team: any = null;
   newName = '';
   newPassword = '';
+  backupPassword = '';
+  backupPasswordAgain = '';
+  restorePassword = '';
+  restoreConfirm = '';
+  restoreText = '';
+  restoreFile: any = null;
+  restoreRows = 0;
 
   ngOnInit() { return this.run(() => this.loadStaff()); }
   private async loadStaff() {
@@ -95,6 +126,51 @@ export class AccessComponent extends CompanyScreen implements OnInit {
       } finally { this.newPassword = ''; }
       await this.loadStaff();
     }, 'Staff account created. Now choose what it can do.');
+  }
+  /** Gets this business's records, locks them with the password in this browser, and saves the file. */
+  downloadBackup() {
+    return this.run(async () => {
+      this.require(this.backupPassword === this.backupPasswordAgain, 'The two passwords are not the same.');
+      this.require([...this.backupPassword].length >= MIN_PASSWORD_LENGTH, `Use a password of at least ${MIN_PASSWORD_LENGTH} characters.`);
+      try {
+        const r = await this.admin.request('GET', '/api/account/backup');
+        if (!r.success) throw new Error(r.error);
+        const { success, ...file } = r;
+        const plain = JSON.stringify(file);
+        const locked = await encryptBackup(plain, this.backupPassword);
+        // Prove the file opens with this password before it is saved.
+        if (await decryptBackup(locked, this.backupPassword) !== plain) throw new Error('The backup could not be checked. Try again.');
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([locked], { type: 'application/json' }));
+        link.download = `farminfantary-backup-${new Date().toISOString().slice(0, 10)}.fibackup.json`;
+        document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+      } finally { this.backupPassword = this.backupPasswordAgain = ''; }
+    }, 'Backup saved and checked. Keep the file and the password somewhere safe.');
+  }
+  pickFile(event: Event) {
+    const input = event.target as HTMLInputElement, file = input.files?.[0];
+    this.restoreFile = null; this.restoreText = ''; this.restoreConfirm = '';
+    if (!file) return;
+    if (file.size > 60 * 1024 * 1024) { this.error = 'That file is too large.'; this.render(); return; }
+    return file.text().then(text => { this.restoreText = text; this.render(); });
+  }
+  openBackup() {
+    return this.run(async () => {
+      this.require(this.restorePassword, 'Enter the backup password.');
+      try {
+        const file = JSON.parse(await decryptBackup(this.restoreText, this.restorePassword));
+        this.restoreRows = Object.values(file.counts ?? {}).reduce((sum: number, n: any) => sum + Number(n || 0), 0);
+        this.restoreFile = file;
+      } finally { this.restorePassword = ''; }
+    }, 'The backup opened. Check the details, then confirm.');
+  }
+  restoreNow() {
+    return this.run(async () => {
+      const r = await this.admin.request('POST', '/api/account/restore', { backup: this.restoreFile, confirm: this.restoreConfirm });
+      if (!r.success) throw new Error(r.error);
+      this.restoreFile = null; this.restoreText = ''; this.restoreConfirm = '';
+    }, 'Restored. Sign in again or reload to see your records.');
   }
   label(permission: string) { return LABELS[permission] ?? permission; }
   load(userId: number | null) {

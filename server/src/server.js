@@ -21,6 +21,7 @@ import { attestRuntimeRole } from './db/runtime-role.js';
 import { registerAdminRoutes } from './admin/routes.js';
 import { createPlatform } from './admin/platform.js';
 import { registerOwnerData } from './routes/owner-data.js';
+import { registerOwnerBackup } from './routes/owner-backup.js';
 import { registerCoreRoutes } from './core/routes.js';
 import { attestAuthRole } from '../../db/auth-role.mjs';
 import { checkProductionSettings } from './release.js';
@@ -99,6 +100,7 @@ export async function buildServer({ env = process.env, logger = false, pool: sup
     registerOwnerData(app, { session, runtime, schema: env.DATABASE_SCHEMA ?? 'public' });
     const onRevokeUser = async id => { await authOptions?.onRevokeUser?.(id); };
     const platform = createPlatform(pool, { env, onRevokeUser });
+    registerOwnerBackup(app, { session, runtime, pool, platform, schema: env.DATABASE_SCHEMA ?? 'public' });
     registerCoreRoutes(app, { session, runtime, pool, platform });
     registerAdminRoutes(app, { pool, session, onRevokeUser, platform,
       probes: { runtime: runtime ? () => runtime.query('SELECT 1') : null,

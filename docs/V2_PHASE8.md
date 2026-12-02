@@ -63,3 +63,36 @@ Pushing to `main` deploys, and the deploy applies migration 022 automatically. U
 a backup key is made and the backup tool is set up, the Backups panel says no
 backup has been reported, and **deleting a business is refused**. That is on
 purpose.
+
+## Owner backup to their own device
+
+A business owner (`farm_admin`) can save a locked copy of their own business and
+load it back. It is on the **Staff access** screen, under **Backup to this device**.
+
+- `GET /api/account/backup` returns the records of the signed-in business only:
+  `farm_units`, `flocks`, `batches` and every `core_` table. It reads one
+  consistent snapshot, refuses a business over 50,000 rows in a table or 25 MB, is
+  limited to 6 a person each hour, and is written to the administration history
+  as `account.backup` (counts only). Users and passwords are never in it.
+- The browser locks the file with a password the server never sees
+  (`src/app/shared/utils/backup-crypto.ts`): PBKDF2-SHA-256 with 600,000 rounds,
+  AES-256-GCM, gzip. It opens the file again with the same password before saving
+  it, so a file that would not open is never handed over. A lost password cannot
+  be recovered by anyone.
+- `POST /api/account/restore` loads the records back. It runs in one transaction
+  under the business lock and **only into a business with no records at all**. It
+  forces every row to the signed-in business whatever the file says, accepts only
+  known tables and columns, and refuses the whole file on any broken rule (a
+  number used twice, a link to nothing). Because the numbers used by new records
+  come from one counter for the whole database, a restore is accepted only when
+  that counter is already past every number in the file. That means a file from
+  another system is refused ("ask the operator"). Each restore is written to the
+  business history (`backup.restored`) and to the administration history
+  (`account.restore`). It is stopped while entries are paused.
+- Migration `023_owner_backup_audit.sql` adds the two administration history actions.
+
+What this does not do: it is not a backup of the whole database. If the database
+is lost, every business is lost together, so the operator backup is still needed.
+The old tables are not included, because the 2.0 screens do not use them.
+
+Tests: `verify_owner_backup_pg.mjs` (11 checks) and `verify_backup_crypto.mjs` (7).

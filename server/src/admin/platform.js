@@ -14,9 +14,9 @@ export const FRESH_HOURS = 48;
 export const STALE_HOURS = 36;
 const QUIET_DAYS = 30;
 const AUDIT_ACTIONS = ['farm.created', 'farm.updated', 'farm.deleted', 'user.created', 'user.status', 'user.password', 'user.permissions',
-  'security.delete-code', 'platform.backup-token', 'platform.maintenance', 'platform.sign-out'];
+  'security.delete-code', 'platform.backup-token', 'platform.maintenance', 'platform.sign-out', 'account.backup', 'account.restore'];
 const SENSITIVE = ['user.password', 'user.status', 'farm.updated', 'farm.deleted', 'security.delete-code',
-  'platform.backup-token', 'platform.maintenance', 'platform.sign-out'];
+  'platform.backup-token', 'platform.maintenance', 'platform.sign-out', 'account.restore'];
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const now = () => Math.floor(Date.now() / 1000);
 
