@@ -31,7 +31,7 @@ export class AdminComponent implements OnInit,OnDestroy {
   }else{const r=await this.read('/api/account/staff');this.selected=r.farm;this.users=r.users;this.userMore=r.users.length===50;this.deleteConfigured=(await this.read('/api/account/delete-code')).configured;}
  });}
  // ── Platform: what is running, backups, sign-ins, filtered history, upgrade controls ──
- status:any=null;maintenance:any={notice:'',pauseEntries:false};backups:any=null;security:any=null;securityHours=24;
+ deleteNoBackup=false;status:any=null;maintenance:any={notice:'',pauseEntries:false};backups:any=null;security:any=null;securityHours=24;
  auditActions:string[]=[];filter={action:'',farmId:'',from:'',to:''};newToken='';noticeDraft='';pauseDraft=false;signOutFarm='';
  /** What the person sees for each backup state. */
  backupText(level:string){return ({none:'No backup has been reported yet.',ok:'Backups are running.',stale:'The last backup is getting old.',failing:'The last backup failed.'} as any)[level]||'';}
@@ -49,7 +49,7 @@ export class AdminComponent implements OnInit,OnDestroy {
   await this.task(async()=>{const r=await this.mutation('POST','/api/admin/sign-out',all?{}:{farmId:Number(this.signOutFarm)});this.message=r.users+' people were signed out.';},'');}
  async makeToken(){await this.task(async()=>{this.newToken=(await this.mutation('POST','/api/admin/backup-token',{})).token;this.backups=await this.read('/api/admin/backups');},'New backup key created. Copy it now. It is shown only once.');}
  async revokeToken(){await this.task(async()=>{await this.mutation('POST','/api/admin/backup-token/revoke',{});this.newToken='';this.backups=await this.read('/api/admin/backups');},'The backup key was turned off.');}
- private async loadFarm(f:any){this.deleteConfirm='';this.selected={...f};this.draft={farmName:f.farm_name,businessType:businessBundle(f.business_type),status:f.status,seatLimit:f.staff_seat_limit,allowStaffCreation:f.can_admin_add_staff===1,expectedVersion:f.admin_version};
+ private async loadFarm(f:any){this.deleteConfirm='';this.deleteNoBackup=false;this.selected={...f};this.draft={farmName:f.farm_name,businessType:businessBundle(f.business_type),status:f.status,seatLimit:f.staff_seat_limit,allowStaffCreation:f.can_admin_add_staff===1,expectedVersion:f.admin_version};
   this.selectedUser=null;this.users=(await this.read(`/api/admin/farms/${f.farm_id}/users`)).users;this.userMore=this.users.length===50;}
  async selectFarm(f:any){await this.task(()=>this.loadFarm(f));this.focus('farm-editor-title');}
  focus(id:string){this.render();this.host.nativeElement.querySelector<HTMLElement>('#'+id)?.focus();}
@@ -71,8 +71,8 @@ export class AdminComponent implements OnInit,OnDestroy {
   if(!this.selected)return;
   if(this.deleteConfirm.trim()!==this.selected.farm_name){this.invalid=new Set(['delete-confirm']);this.error='Type the farm name exactly to confirm.';this.focus('delete-confirm');return;}
   const id=this.selected.farm_id,name=this.selected.farm_name,version=this.selected.admin_version,confirmName=this.deleteConfirm;
-  await this.task(async()=>{await this.mutation('POST',`/api/admin/farms/${id}/delete`,{confirmName,expectedVersion:version});
-   this.farms=this.farms.filter(x=>x.farm_id!==id);this.selected=null;this.selectedUser=null;this.users=[];this.deleteConfirm='';this.invalid.clear();},`Farm "${name}" was permanently deleted.`);
+  await this.task(async()=>{await this.mutation('POST',`/api/admin/farms/${id}/delete`,{confirmName,expectedVersion:version,...(this.deleteNoBackup?{withoutBackup:true}:{})});
+   this.farms=this.farms.filter(x=>x.farm_id!==id);this.selected=null;this.selectedUser=null;this.users=[];this.deleteConfirm='';this.deleteNoBackup=false;this.invalid.clear();},`Farm "${name}" was permanently deleted.`);
  }
  async createStaff(){if(!this.validate([['new-staff-name',this.validName(this.staffName),'Enter a valid staff username.'],['new-staff-password',this.validPassword(this.staffPassword),'Use a staff password of 1 to 128 characters.']]))return;
   await this.task(async()=>{try{await this.mutation('POST',this.root?`/api/admin/farms/${this.selected.farm_id}/staff`:'/api/account/staff',{username:this.staffName,password:this.staffPassword});this.staffName='';await this.reloadUsers();}finally{this.staffPassword='';}},'Staff account created.');}

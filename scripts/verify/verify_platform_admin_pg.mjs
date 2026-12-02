@@ -223,6 +223,22 @@ try {
     const logged = (await q("SELECT details FROM audit_events WHERE action='platform.sign-out' ORDER BY event_id DESC LIMIT 1")).rows[0].details;
     assert.deepEqual([logged.scope, logged.users >= 4], ['everyone', true]);
   });
+  await check('the platform admin can delete a business without a backup, only when they say so, and it is on record', async () => {
+    await q("INSERT INTO farms(farm_id,farm_name,password_hash,business_type,staff_seat_limit) VALUES(4,'Doomed Business','unused','all',1)");
+    await q("INSERT INTO users(username,farm_id,role,password_hash) VALUES('owner.d',4,'farm_admin',$1)", [await hashPassword(password)]);
+    await q('DELETE FROM platform_backup_reports');
+    const first = (await asRoot('GET', '/farms/4')).json().farm;
+    const body = extra => ({ confirmName: 'Doomed Business', expectedVersion: first.admin_version, ...extra });
+    assert.match(refused(await asRoot('POST', '/farms/4/delete', body({})), 409), /backup/i);
+    assert.match(refused(await asRoot('POST', '/farms/4/delete', body({ withoutBackup: false })), 409), /backup/i);
+    refused(await asRoot('POST', '/farms/4/delete', body({ withoutBackup: 'yes' })), 400);
+    refused(await req('POST', '/api/admin/farms/4/delete', body({ withoutBackup: true }), await login('owner.d')), 403);
+    assert.equal((await q('SELECT count(*)::int AS n FROM farms WHERE farm_id=4')).rows[0].n, 1, 'still there');
+    ok(await asRoot('POST', '/farms/4/delete', body({ withoutBackup: true })));
+    assert.equal((await q('SELECT count(*)::int AS n FROM farms WHERE farm_id=4')).rows[0].n, 0);
+    const logged = (await q("SELECT details FROM audit_events WHERE action='farm.deleted' AND farm_id=4")).rows;
+    assert.deepEqual([logged.length, logged[0].details.withoutBackup], [1, true]);
+  });
   await check('the business login can reach none of the platform tables', async () => {
     for (const table of ['auth_events', 'platform_backup_reports', 'platform_tokens', 'platform_state', 'platform_deploys']) {
       await assert.rejects(runtime.query(`SELECT * FROM ${table}`), e => e.code === '42501', table);

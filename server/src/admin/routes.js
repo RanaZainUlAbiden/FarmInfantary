@@ -16,7 +16,7 @@ const type=v=>{if(!['broiler_distribution','layer_distribution','all'].includes(
 function userInput(value,extra=[]) {const b=body(value,['username','password',...extra]),username=normalizeUsername(b.username);if(!username||!validNewPassword(b.password))bad('Use a valid username and a password of 1 to 128 characters.');return {...b,username};}
 export function registerAdminRoutes(app,{pool,session,onRevokeUser,platform,probes}) {
  // A business can only be erased while a recent passed backup is on record.
- const store=createAdminStore(pool,{onRevokeUser,beforeDelete:async c=>{if(!await platform.hasRecentBackup(c))bad409('No passed backup from the last '+FRESH_HOURS+' hours is on record. Run a backup first, then delete.');}});
+ const store=createAdminStore(pool,{onRevokeUser,beforeDelete:async (c,skipBackupCheck)=>{if(!skipBackupCheck&&!await platform.hasRecentBackup(c))bad409('No passed backup from the last '+FRESH_HOURS+' hours is on record. Run a backup first, then delete.');}});
  const scope=roles=>({bodyLimit:16384,preHandler:async(req,reply)=>{
   reply.header('Cache-Control','no-store');
   if(!sameOriginRequest(req,session.config,req.method!=='GET'))return reply.code(403).send({success:false,error:'Request origin is not allowed.'});
@@ -57,8 +57,9 @@ export function registerAdminRoutes(app,{pool,session,onRevokeUser,platform,prob
  });
  // Irreversible. A POST (not DELETE) so the confirmation travels in a normal JSON body through every proxy.
  app.post('/api/admin/farms/:farmId/delete',root,async req=>{
-  const b=body(req.body,['confirmName','expectedVersion']);if(typeof b.confirmName!=='string')bad('Type the farm name to confirm.');
-  return {success:true,...await store.deleteFarm(req.adminActor,id(req.params.farmId),{confirmName:b.confirmName,expectedVersion:id(b.expectedVersion)})};
+  const b=body(req.body,['confirmName','expectedVersion','withoutBackup']);if(typeof b.confirmName!=='string')bad('Type the farm name to confirm.');
+  if(b.withoutBackup!==undefined&&typeof b.withoutBackup!=='boolean')bad('Invalid request.');
+  return {success:true,...await store.deleteFarm(req.adminActor,id(req.params.farmId),{confirmName:b.confirmName,expectedVersion:id(b.expectedVersion),withoutBackup:b.withoutBackup===true})};
  });
  app.get('/api/admin/farms/:farmId/users',root,async req=>{const p=page(req);return {success:true,users:await store.listUsers(req.adminActor,id(req.params.farmId),p.before,p.limit)};});
  app.post('/api/admin/farms/:farmId/staff',root,async(req,reply)=>withPassword(userInput(req.body),input=>store.createStaff(req.adminActor,id(req.params.farmId),input),reply));
